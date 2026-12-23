@@ -1,0 +1,170 @@
+<Window x:Class="PadCloak.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:PadCloak"
+        Title="PadCloak" Width="960" Height="680" MinWidth="820" MinHeight="560" WindowStartupLocation="CenterScreen" Icon="PadCloak.ico"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True" AllowDrop="True" Drop="OnDrop">
+  <Grid x:Name="Root" Background="{DynamicResource Bg}">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="212"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <DockPanel Background="{DynamicResource Side}">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="20,20,0,20">
+        <Image Source="PadCloak.ico" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center"><TextBlock Text="PadCloak" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="VersionText" Style="{StaticResource Sub}" FontSize="12"/></StackPanel>
+      </StackPanel>
+      <Button x:Name="UndoBtn" DockPanel.Dock="Bottom" Content="{l:T 'Annuler le dernier changement', 'Undo last change'}" Margin="12,8,12,12" Padding="8" FontSize="12" Click="OnUndo"/>
+      <Button x:Name="ThemeBtn" DockPanel.Dock="Bottom" Margin="12,8,12,0" Padding="8" FontSize="12" Click="OnTheme">
+        <StackPanel Orientation="Horizontal"><TextBlock x:Name="ThemeIcon" FontFamily="{StaticResource Icons}" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock x:Name="ThemeText"/></StackPanel>
+      </Button>
+      <Button x:Name="LangBtn" DockPanel.Dock="Bottom" Margin="12,12,12,0" Padding="8" FontSize="12" Click="OnLanguage"
+              ToolTip="{l:T 'Switch to English', 'Passer en français'}" AutomationProperties.Name="{l:T 'Switch to English', 'Passer en français'}">
+        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE774;" FontFamily="{StaticResource Icons}" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="{l:T 'English', 'Français'}"/></StackPanel>
+      </Button>
+      <StackPanel>
+        <RadioButton x:Name="NavDevices" Style="{StaticResource Nav}" Tag="&#xE7FC;" Content="{l:T 'Manettes', 'Controllers'}" IsChecked="True" Checked="OnNav"/>
+        <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="{l:T 'Applis autorisées', 'Allowed apps'}" Checked="OnNav"/>
+        <RadioButton x:Name="NavProfiles" Style="{StaticResource Nav}" Tag="&#xE768;" Content="{l:T 'Profils de jeu', 'Game profiles'}" Checked="OnNav"/>
+        <RadioButton x:Name="NavTest" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="{l:T 'Test des manettes', 'Controller test'}" Checked="OnNav"/>
+        <RadioButton x:Name="NavNews" Style="{StaticResource Nav}" Tag="&#xE789;" Content="{l:T 'Nouveautés', 'What\'s new'}" Checked="OnNav"/>
+        <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Tag="&#xE713;" Content="{l:T 'Réglages', 'Settings'}" Checked="OnNav"/>
+      </StackPanel>
+    </DockPanel>
+
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <StackPanel>
+        <Border x:Name="UpdateBar" Background="{DynamicResource Hover}" Padding="24,12" Visibility="Collapsed">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"><Button x:Name="UpdateBtn" Style="{StaticResource Primary}" Content="{l:T 'Mettre à jour', 'Update'}" Click="OnUpdate" Margin="0,0,8,0"/><Button x:Name="LaterBtn" Content="{l:T 'Plus tard', 'Later'}" Click="OnUpdateLater"/></StackPanel>
+            <TextBlock x:Name="UpdateText" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel>
+        </Border>
+      <Border x:Name="Banner" Background="{DynamicResource WarmBg}" Padding="24,12" Visibility="Collapsed">
+        <StackPanel>
+          <TextBlock x:Name="BannerTitle" Foreground="{DynamicResource Warm}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+          <TextBlock x:Name="BannerText" Foreground="{DynamicResource Warm}"/>
+          <StackPanel x:Name="BannerButtons" Orientation="Horizontal" Margin="0,12,0,4">
+            <Button x:Name="InstallBtn" Style="{StaticResource Primary}" Click="OnInstallHidHide" Margin="0,0,8,0"/>
+            <Button Content="{l:T 'Page de téléchargement', 'Download page'}" Click="OnHidHidePage"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      </StackPanel>
+
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False"><Grid Margin="28,24" MaxWidth="820">
+
+        <StackPanel x:Name="PageDevices">
+          <DockPanel Margin="0,0,0,18">
+            <CheckBox x:Name="ActiveSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="{l:T 'Masquage', 'Hiding'}" Click="OnActive"/>
+            <StackPanel><TextBlock Style="{StaticResource H1}" Text="{l:T 'Manettes', 'Controllers'}"/><TextBlock x:Name="DevicesSub" Style="{StaticResource Sub}"/></StackPanel>
+          </DockPanel>
+          <ItemsControl x:Name="DeviceList" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+            <Border Style="{StaticResource CardBox}"><DockPanel>
+              <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="26" Foreground="{Binding IconBrush}" Width="44" VerticalAlignment="Center"/>
+              <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="{Binding ToggleText}" IsChecked="{Binding Hidden, Mode=OneWay}" IsEnabled="{Binding CanEdit}" Click="OnHide" AutomationProperties.Name="{Binding ToggleName}"/>
+              <StackPanel Margin="0,0,16,0">
+                <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"/>
+                  <Button Content="&#xE70F;" FontFamily="{StaticResource Icons}" FontSize="12" Foreground="{DynamicResource Dim}" Background="Transparent" Padding="6,3" Margin="6,0,0,0" Click="OnRename" ToolTip="{l:T 'Renommer', 'Rename'}" AutomationProperties.Name="{Binding RenameName}"/></StackPanel>
+                <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="13"/>
+                <StackPanel Visibility="{Binding ReplugVisible}" Margin="0,4,0,0">
+                  <TextBlock Text="{Binding ReplugText}" Foreground="{DynamicResource Warm}" FontSize="13"/>
+                  <Button Content="{l:T 'Reconnecter la manette', 'Reconnect the controller'}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnReconnect" Visibility="{Binding ReconnectVisible}" ToolTip="{l:T 'Windows demandera une autorisation', 'Windows will ask for permission'}"/></StackPanel>
+                <CheckBox Content="{l:T 'Masquer aussi ce modèle sur un autre port', 'Also hide this model on another port'}" FontSize="12.5" Margin="0,8,0,0" IsChecked="{Binding Sticky, Mode=OneWay}" Visibility="{Binding StickyVisible}" Click="OnSticky"/>
+              </StackPanel>
+            </DockPanel></Border>
+          </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <CheckBox x:Name="ShowAll" Content="{l:T 'Afficher aussi les autres appareils (clavier, casque…) et les manettes débranchées', 'Also show other devices (keyboard, headset…) and unplugged controllers'}" Margin="2,8,0,0" Click="OnShowAll"/>
+          <Button Content="{l:T 'Pourquoi ça marche pas ?', 'Why isn\'t it working?'}" HorizontalAlignment="Left" Margin="0,20,0,0" Click="OnWhy"/>
+        </StackPanel>
+
+        <StackPanel x:Name="PageApps" Visibility="Collapsed">
+          <DockPanel Margin="0,0,0,18">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="{l:T 'Parcourir…', 'Browse…'}" Click="OnBrowseApp" Margin="0,0,8,0"/><Button Style="{StaticResource Primary}" Content="{l:T 'Choisir une appli ouverte', 'Pick a running app'}" Click="OnPickApp"/></StackPanel>
+            <StackPanel Margin="0,0,16,0"><TextBlock x:Name="AppsTitle" Style="{StaticResource H1}"/><TextBlock x:Name="AppsSub" Style="{StaticResource Sub}"/></StackPanel>
+          </DockPanel>
+          <Border x:Name="AppsReplug" Background="{DynamicResource WarmBg}" CornerRadius="8" Padding="16,12" Margin="0,0,0,8" Visibility="Collapsed">
+            <DockPanel><Button x:Name="AppsReconnect" DockPanel.Dock="Right" Content="{l:T 'Reconnecter', 'Reconnect'}" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnReconnectAll"/><TextBlock x:Name="AppsReplugText" Foreground="{DynamicResource Warm}" VerticalAlignment="Center"/></DockPanel></Border>
+          <ItemsControl x:Name="AppList" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+            <Border Style="{StaticResource CardBox}"><DockPanel>
+              <Button DockPanel.Dock="Right" Content="{l:T 'Retirer', 'Remove'}" Visibility="{Binding RemoveVisible}" Click="OnRemoveApp" VerticalAlignment="Center" AutomationProperties.Name="{Binding RemoveName}"/>
+              <StackPanel Margin="0,0,16,0"><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Path}" Style="{StaticResource Sub}" FontSize="12.5"/>
+                <TextBlock Text="{l:T 'Fichier introuvable : l\'appli a été déplacée ou supprimée.', 'File not found: the app was moved or deleted.'}" Foreground="{DynamicResource Warm}" FontSize="12.5" Visibility="{Binding MissingVisible}"/>
+                <TextBlock Text="{l:T 'Toujours autorisé, pour que le test des manettes marche.', 'Always allowed, so the controller test works.'}" Foreground="{DynamicResource Accent}" FontSize="12.5" Visibility="{Binding SelfVisible}"/></StackPanel>
+            </DockPanel></Border>
+          </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <TextBlock x:Name="AppsEmpty" Style="{StaticResource Sub}" Text="{l:T 'Aucune appli pour l\'instant. Tu peux aussi glisser un .exe dans cette fenêtre.', 'No apps yet. You can also drop an .exe onto this window.'}"/>
+        </StackPanel>
+
+        <StackPanel x:Name="PageProfiles" Visibility="Collapsed">
+          <DockPanel Margin="0,0,0,18">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="{l:T 'Nouveau profil', 'New profile'}" Click="OnNewProfile" Margin="0,0,8,0"/><Button Style="{StaticResource Primary}" Content="{l:T 'Choisir un jeu Steam ou Epic', 'Pick a Steam or Epic game'}" Click="OnLibrary"/></StackPanel>
+            <StackPanel Margin="0,0,16,0"><TextBlock Style="{StaticResource H1}" Text="{l:T 'Profils de jeu', 'Game profiles'}"/><TextBlock Style="{StaticResource Sub}" Text="{l:T 'Quand le jeu démarre, seules les manettes choisies sont masquées. Quand il se ferme, tes réglages reviennent.', 'When the game starts, only the chosen controllers are hidden. When it closes, your settings come back.'}"/></StackPanel>
+          </DockPanel>
+          <ItemsControl x:Name="ProfileList" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+            <Border Style="{StaticResource CardBox}"><DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="{l:T 'Jouer', 'Play'}" Style="{StaticResource Primary}" Click="OnPlay" Margin="0,0,6,0" ToolTip="{l:T 'Masque, attend que tu rebranches la manette si besoin, puis lance le jeu', 'Hides, waits for you to replug the controller if needed, then starts the game'}"/><Button Content="{l:T 'Modifier', 'Edit'}" Click="OnEditProfile" Margin="0,0,6,0"/><Button Content="{l:T 'Supprimer', 'Delete'}" Click="OnDeleteProfile" Margin="0,0,14,0"/>
+                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Enabled, Mode=OneWay}" Click="OnProfileEnabled" AutomationProperties.Name="{Binding EnabledName}" ToolTip="{l:T 'Activation automatique', 'Turn on automatically'}"/></StackPanel>
+              <StackPanel Margin="0,0,16,0"><TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="{Binding Detail}" Style="{StaticResource Sub}" FontSize="13"/>
+                <TextBlock Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="12.5" Visibility="{Binding NoteVisible}"/>
+                <Button Content="{l:T 'Corriger', 'Fix'}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnFix" Visibility="{Binding FixVisible}"/></StackPanel>
+            </DockPanel></Border>
+          </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <TextBlock x:Name="ProfilesEmpty" Style="{StaticResource Sub}" Text="{l:T 'Aucun profil pour l\'instant.', 'No profiles yet.'}"/>
+          <Button Content="{l:T 'Pourquoi ça marche pas ?', 'Why isn\'t it working?'}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnWhy"/>
+        </StackPanel>
+
+        <StackPanel x:Name="PageTest" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource H1}" Text="{l:T 'Test des manettes', 'Controller test'}"/>
+          <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,18" Text="{l:T 'Bouge les joysticks et appuie sur les boutons : le dessin suit. Si un joystick bouge tout seul, il a du drift.', 'Move the sticks and press the buttons: the drawing follows. If a stick moves by itself, it has drift.'}"/>
+          <UniformGrid x:Name="PadGrid" Columns="1"/>
+          <TextBlock x:Name="PadsEmpty" Visibility="Collapsed" Text="{l:T 'Aucune manette reçue. Débranche la tienne, puis rebranche-la. Seules les manettes compatibles Xbox s\'affichent ici.', 'No controller received. Unplug yours, then plug it back in. Only Xbox-compatible controllers show up here.'}"/>
+        </StackPanel>
+
+        <StackPanel x:Name="PageNews" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource H1}" Text="{l:T 'Nouveautés', 'What\'s new'}" Margin="0,0,0,18"/>
+          <ItemsControl x:Name="NewsList" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+            <Border Style="{StaticResource CardBox}"><StackPanel><TextBlock Text="{Binding Version}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/><TextBlock Text="{Binding Text}" LineHeight="22"/></StackPanel></Border>
+          </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        </StackPanel>
+
+        <StackPanel x:Name="PageSettings" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource H1}" Text="{l:T 'Réglages', 'Settings'}" Margin="0,0,0,18"/>
+          <Border Style="{StaticResource CardBox}"><StackPanel>
+            <CheckBox x:Name="SetAutostart" Content="{l:T 'Démarrer avec Windows, dans la zone de notification', 'Start with Windows, in the notification area'}" Click="OnAutostart" Margin="0,4"/>
+            <CheckBox x:Name="SetTray" Content="{l:T 'Continuer en arrière-plan quand je ferme la fenêtre', 'Keep running in the background when I close the window'}" Click="OnSetting" Margin="0,8"/>
+            <CheckBox x:Name="SetHotkey" Content="{l:T 'Raccourci Ctrl + Alt + H pour activer ou couper le masquage', 'Ctrl + Alt + H shortcut to turn hiding on or off'}" Click="OnSetting" Margin="0,4"/>
+            <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="26,6,0,0" Text="{l:T 'Les profils et le suivi des modèles ne marchent que si PadCloak est ouvert, même en arrière-plan.', 'Profiles and model tracking only work while PadCloak is running, even in the background.'}"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource CardBox}"><StackPanel>
+            <CheckBox x:Name="SetDesktop" Content="{l:T 'Raccourci sur le Bureau', 'Desktop shortcut'}" Click="OnShortcut" Margin="0,4"/>
+            <CheckBox x:Name="SetStartMenu" Content="{l:T 'Raccourci dans le menu Démarrer', 'Start menu shortcut'}" Click="OnShortcut" Margin="0,8,0,4"/>
+            <TextBlock x:Name="ShortcutInfo" Style="{StaticResource Sub}" FontSize="12.5" Margin="26,6,0,0"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource CardBox}"><StackPanel>
+            <CheckBox x:Name="SetInverse" Content="{l:T 'Mode inversé : bloquer seulement les applis de la liste', 'Inverse mode: block only the apps in the list'}" Click="OnInverse"/>
+            <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="26,6,0,0" Text="{l:T 'Normalement, tout est bloqué sauf les applis de la liste. En mode inversé, tout est autorisé sauf elles.', 'Normally, everything is blocked except the apps in the list. In inverse mode, everything is allowed except them.'}"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource CardBox}"><StackPanel>
+            <TextBlock Text="{l:T 'Sauvegarde', 'Backup'}" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <WrapPanel><Button Content="{l:T 'Exporter…', 'Export…'}" Click="OnExport" Margin="0,0,8,8"/><Button Content="{l:T 'Importer…', 'Import…'}" Click="OnImport" Margin="0,0,8,8"/><Button x:Name="OriginalBtn" Content="{l:T 'Revenir aux réglages d\'avant PadCloak', 'Go back to the settings from before PadCloak'}" Click="OnOriginal" Margin="0,0,8,8"/><Button x:Name="OrphanBtn" Click="OnOrphans" Margin="0,0,8,8"/></WrapPanel>
+          </StackPanel></Border>
+          <Border x:Name="UpdateCard" Style="{StaticResource CardBox}"><StackPanel>
+            <CheckBox x:Name="SetUpdates" Content="{l:T 'Chercher les nouvelles versions au démarrage', 'Look for new versions at startup'}" Click="OnSetting" Margin="0,4"/>
+            <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="26,2,0,10" Text="{l:T 'PadCloak demande juste à GitHub le numéro de la dernière version. Rien ne s\'installe sans ton clic, et tes réglages sont gardés.', 'PadCloak only asks GitHub for the latest version number. Nothing is installed until you click, and your settings are kept.'}"/>
+            <Button Content="{l:T 'Vérifier maintenant', 'Check now'}" HorizontalAlignment="Left" Click="OnCheckUpdate"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource CardBox}"><StackPanel>
+            <TextBlock Text="HidHide" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <TextBlock x:Name="HidHideInfo" Style="{StaticResource Sub}"/>
+          </StackPanel></Border>
+        </StackPanel>
+      </Grid></ScrollViewer>
+
+      <Border x:Name="WaitBar" Grid.Row="2" Background="{DynamicResource WarmBg}" Padding="24,12" Visibility="Collapsed">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"><Button Content="{l:T 'Lancer sans attendre', 'Start without waiting'}" Click="OnPlayNow" Margin="0,0,8,0"/><Button Content="{l:T 'Annuler', 'Cancel'}" Click="OnCancelPlay"/></StackPanel>
+          <TextBlock x:Name="WaitText" Foreground="{DynamicResource Warm}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"/>
+        </DockPanel>
+      </Border>
+
+      <Border x:Name="Toast" Grid.Row="3" Background="{DynamicResource Hover}" Padding="24,12" Visibility="Collapsed"><TextBlock x:Name="ToastText" AutomationProperties.LiveSetting="Polite"/></Border>
+    </Grid>
+  </Grid>
+</Window>
