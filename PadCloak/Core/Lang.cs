@@ -38,7 +38,7 @@ public readonly struct LangText
 /// <summary>Langue de l'interface. Chaque texte s'écrit sur place en français et en anglais : Lang.T("français", "English"). Les autres langues sont dans Translations.cs.</summary>
 public sealed class Lang : INotifyPropertyChanged
 {
-    public static readonly (string Code, string Name)[] All = { ("fr", "Français"), ("en", "English"), ("es", "Español"), ("de", "Deutsch"), ("pt", "Português (Brasil)") };
+    public static readonly (string Code, string Name)[] All = { ("fr", "Français"), ("en", "English"), ("es", "Español"), ("de", "Deutsch"), ("pt", "Português (Brasil)"), ("it", "Italiano"), ("pl", "Polski"), ("ru", "Русский"), ("tr", "Türkçe") };
 
     public static Lang Instance { get; } = new();
     string _code = "fr";

@@ -124,6 +124,21 @@ public sealed class Engine
         return true;
     }
 
+    IEnumerable<DeviceGroup> Others(DeviceGroup d) => Devices.Where(o => o.IsGaming && o.Present && o.Key != d.Key);
+
+    /// <summary>D'autres manettes branchées sont visibles, ou celle-ci est masquée : « garder seulement celle-ci » sert à quelque chose.</summary>
+    public bool CanKeepOnly(DeviceGroup d) => d.IsGaming && d.Present && !d.Virtual && Others(d).Any()
+        && (!State.Active || d.IsHiddenIn(State.Hidden) || Others(d).Any(o => !o.IsHiddenIn(State.Hidden)));
+
+    /// <summary>Masque toutes les autres manettes branchées et rend celle-ci visible, en un seul changement.</summary>
+    public bool KeepOnly(DeviceGroup d)
+    {
+        var others = Others(d).SelectMany(o => o.AllNodes).Where(n => !d.Owns(n)).ToList();
+        if (!Mutate(s => s with { Active = true, Hidden = Union(s.Hidden.Where(e => !d.Owns(e)).ToList(), others) })) return false;
+        if (Config.StickyModels.Contains(d.Model)) SetSticky(d, false);
+        return true;
+    }
+
     public void SetSticky(DeviceGroup d, bool on)
     {
         lock (_lock)

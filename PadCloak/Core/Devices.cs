@@ -83,8 +83,8 @@ public static class DeviceScanner
         {
             var chain = Ancestors(id).ToList();
             if (chain.FirstOrDefault(c => HasInterface(c, ref XusbInterface)) is { } xusb) extra.Add(xusb);
-            var last = chain.FirstOrDefault(c => !Regex.IsMatch(c, @"^(HID|USB|BTH\w*|VHF)\\", RegexOptions.IgnoreCase));
-            if (last != null && Regex.IsMatch(last, @"^(ROOT|SWD)\\", RegexOptions.IgnoreCase)) isVirtual = true;
+            var last = chain.FirstOrDefault(c => !Regex.IsMatch(c, @"^(HID|USB|BTH\w*|VHF)\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+            if (last != null && Regex.IsMatch(last, @"^(ROOT|SWD)\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) isVirtual = true;
         }
         if (container != Guid.Empty && container != SystemContainer)
         {
@@ -123,7 +123,7 @@ public static class DeviceScanner
     /// <summary>VID:PID, en USB (VID_045E&amp;PID_0B12) comme en Bluetooth (VID&amp;02045E_PID&amp;0B13).</summary>
     public static string? ModelOf(string id)
     {
-        var m = Regex.Match(id, @"VID[_&][0-9A-F]{0,4}?([0-9A-F]{4})[&_]PID[_&]([0-9A-F]{4})", RegexOptions.IgnoreCase);
+        var m = Regex.Match(id, @"VID[_&][0-9A-F]{0,4}?([0-9A-F]{4})[&_]PID[_&]([0-9A-F]{4})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         return m.Success ? $"{m.Groups[1].Value}:{m.Groups[2].Value}".ToUpperInvariant() : null;
     }
 
@@ -147,13 +147,17 @@ public static class DeviceScanner
             "fr" => null,
             "es" => new[] { "Mando ", " inalámbrico", "izquierdo", "derecho" },
             "pt" => new[] { "Controle ", " sem fio", "esquerdo", "direito" },
+            "it" => new[] { "Controller ", " wireless", "sinistro", "destro" },
+            "pl" => new[] { "Kontroler ", " bezprzewodowy", "(lewy)", "(prawy)" },
+            "ru" => new[] { "Геймпад ", " (беспроводной)", "(левый)", "(правый)" },
+            "tr" => new[] { "", " Kablosuz", "(sol)", "(sağ)" },
             var c => new[] { "", " Wireless", c == "de" ? "(links)" : "(left)", c == "de" ? "(rechts)" : "(right)" },
         };
         if (w == null) return n;
         bool pad = n.StartsWith("Manette ");
         n = n.Replace("Manette ", w[0]).Replace(" sans fil", w[1]).Replace("gauche", w[2]).Replace("droit", w[3]);
         if (!pad || w[0].Length > 0) return n;
-        var word = Lang.Instance.Code == "de" ? " Controller" : " controller"; int bt = n.IndexOf(" (Bluetooth)");
+        var word = Lang.Instance.Code switch { "de" => " Controller", "tr" => " kolu", _ => " controller" }; int bt = n.IndexOf(" (Bluetooth)");
         return bt < 0 ? n + word : n.Insert(bt, word);
     }
 
@@ -162,7 +166,7 @@ public static class DeviceScanner
         if (KnownName(model) is { } known) return known;
         var names = new[] { Text(top, ref Friendly), Text(top, ref BusDesc), Text(child, ref BusDesc), Text(top, ref Desc), Text(child, ref Desc) }
             .Where(n => n.Length > 0).ToList();
-        return names.FirstOrDefault(n => !Regex.IsMatch(n, "^(controller|game ?pad|usb.*(device|composite)|p.riph.rique|hid|appareil hid|contr.leur syst.me)", RegexOptions.IgnoreCase))
+        return names.FirstOrDefault(n => !Regex.IsMatch(n, "^(controller|game ?pad|usb.*(device|composite)|p.riph.rique|hid|appareil hid|contr.leur syst.me)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             ?? names.FirstOrDefault() ?? Lang.T("Appareil inconnu", "Unknown device");
     }
 

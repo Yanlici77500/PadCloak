@@ -25,6 +25,9 @@ public static class XInput
         _ => "",
     };
 
+    /// <summary>De 0 (vide) à 3 (pleine) ; null si la manette est filaire ou si Windows ne sait pas.</summary>
+    public static int? Level(int i) => GetBattery((uint)i, 0, out var b) == 0 && b.Type is 2 or 3 ? b.Level : null;
+
     public static PadState? Read(int i) => GetState((uint)i, out var s) == 0 ? s : null;
     public static void Vibrate(int i, bool on) { var v = new Vib { L = on ? (ushort)40000 : (ushort)0, R = on ? (ushort)40000 : (ushort)0 }; SetState((uint)i, ref v); }
 

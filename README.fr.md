@@ -8,7 +8,7 @@
 
 Pratique quand un jeu voit ta manette en double (par exemple avec DS4Windows ou reWASD), ou quand une deuxième manette gêne.
 
-**Langues :** français, anglais, espagnol, allemand, portugais (Brésil).
+**Langues :** français, anglais, espagnol, allemand, italien, polonais, portugais (Brésil), russe, turc.
 
 ## Ce que ça fait
 
@@ -16,6 +16,9 @@ Pratique quand un jeu voit ta manette en double (par exemple avec DS4Windows ou 
 - **Profils de jeu :** la manette est masquée seulement pendant un jeu. Tes jeux Steam et Epic sont trouvés tout seuls.
 - **Bouton Jouer :** il attend que tu rebranches la manette, puis lance le jeu.
 - **Test des manettes :** un dessin de ta manette suit les joysticks et les boutons, et le drift est mesuré en %, avec un historique pour voir s'il empire.
+- **Test des boutons :** vérifie que chaque bouton, gâchette et joystick répond, pratique avant d'acheter une manette d'occasion.
+- **Garder seulement celle-ci :** masque toutes les autres manettes en un clic.
+- **Alerte de batterie faible.**
 - **Manette en double :** PadCloak repère les outils comme DS4Windows et propose le bon réglage en un clic.
 - **« Pourquoi ça marche pas ? »** vérifie tout et te dit quoi faire.
 - **Mises à jour en un clic** qui gardent tes réglages.
@@ -40,9 +43,9 @@ Pour Windows 10 ou 11, 64 bits.
 - PadCloak utilise le pilote [HidHide](https://github.com/nefarius/HidHide) de Nefarius Software Solutions : c'est lui qui masque les manettes. Garde-le installé. PadCloak est un projet séparé, ni affilié à Nefarius ni approuvé par eux.
 - Après avoir masqué une manette ou autorisé une appli, débranche la manette et rebranche-la.
 - Ferme la fenêtre de HidHide quand tu utilises PadCloak : le pilote n'accepte qu'une appli à la fois.
-- Le test marche avec les manettes Xbox, DualShock 4, DualSense, et la Switch Pro en Bluetooth. La lecture directe des manettes PlayStation et Switch est nouvelle dans la 2.9. Elle a été écrite d'après leurs formats connus, sans les vraies manettes : [signale](../../issues) tout ce qui est bizarre.
+- Le test marche avec les manettes Xbox, DualShock 4, DualSense, et la Switch Pro en Bluetooth. La lecture directe des manettes PlayStation et Switch a été écrite d'après leurs formats connus, sans les vraies manettes : [signale](../../issues) tout ce qui est bizarre.
 - La version complète contient .NET 6, que Microsoft ne met plus à jour. Pour utiliser un .NET encore suivi, prends la petite version.
-- L'espagnol, l'allemand et le portugais n'ont pas encore été relus par des natifs. Les corrections sont les bienvenues dans [Issues](../../issues).
+- À part le français et l'anglais, les traductions n'ont pas encore été relues par des natifs. Les corrections sont les bienvenues dans [Issues](../../issues).
 - PadCloak n'est pas signé : Windows peut afficher un avertissement au premier lancement.
 - **Vie privée :** pas de compte, pas de suivi. PadCloak contacte seulement GitHub, au démarrage puis une fois par jour, pour lire le numéro de la dernière version. Ça se coupe dans Réglages. « Signaler un problème » ouvre une page GitHub déjà remplie dans ton navigateur, sans tes noms ni tes jeux : rien n'est envoyé tant que tu ne valides pas.
 

@@ -54,7 +54,7 @@ public static class Games
 
     public static List<string> SteamLibraries(string vdf) =>
         Regex.Matches(vdf, "\"path\"\\s+\"([^\"]+)\"").Select(m => m.Groups[1].Value.Replace(@"\\", @"\")).ToList();
-    public static string Value(string acf, string key) => Regex.Match(acf, $"\"{key}\"\\s+\"([^\"]*)\"", RegexOptions.IgnoreCase).Groups[1].Value;
+    public static string Value(string acf, string key) => Regex.Match(acf, $"\"{key}\"\\s+\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Groups[1].Value;
 
     static string? FindExe(string dir, string name)
     {
@@ -67,7 +67,7 @@ public static class Games
     {
         static string Norm(string s) => Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]", "");
         var g = Norm(game);
-        return files.Where(f => !Regex.IsMatch(f.Path, @"unins|setup|install|redist|crash|report|vc_?red|dxweb|dotnet|anti-?cheat|battleye|beservice|helper|cef|7z|ffmpeg|trial", RegexOptions.IgnoreCase))
+        return files.Where(f => !Regex.IsMatch(f.Path, @"unins|setup|install|redist|crash|report|vc_?red|dxweb|dotnet|anti-?cheat|battleye|beservice|helper|cef|7z|ffmpeg|trial", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             .OrderByDescending(f =>
             {
                 var n = Norm(Path.GetFileNameWithoutExtension(f.Path));

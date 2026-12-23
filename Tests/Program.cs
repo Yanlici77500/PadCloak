@@ -7,6 +7,9 @@ using PadCloak.Core;
 int failed = 0, passed = 0;
 void Check(string name, bool ok) { if (ok) passed++; else { failed++; Console.WriteLine("ECHEC  " + name); } }
 
+// Avec --culture tr-TR : mêmes tests sur un Windows turc, où « i » et « I » ne se comparent pas pareil.
+if (Array.IndexOf(args, "--culture") is var ci and >= 0) System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.CurrentCulture = new(args[ci + 1]);
+
 if (args.Contains("--live"))
 {
     foreach (var g in Games.Find()) Console.WriteLine($"JEU {g.Source} {g.Name} -> {g.Exe}");
@@ -376,9 +379,10 @@ Profile Prof() => new() { Name = "Jeu", Exe = @"C:\jeu.exe", Devices = { new Pro
     Check("pas traduit : anglais", Lang.T("x", $"rien {two}") == "rien 2");
     Lang.Init("de"); Check("allemand", DeviceScanner.KnownName("045E:0B13") == "Xbox Series Controller (Bluetooth)" && DeviceScanner.KnownName("045E:0719") == "Xbox 360 Wireless Controller");
     Lang.Init("pt"); Check("portugais", DeviceScanner.KnownName("045E:0719") == "Controle Xbox 360 sem fio");
+    foreach (var (c, name) in new[] { ("it", "Controller Xbox Series"), ("pl", "Kontroler Xbox Series"), ("ru", "Геймпад Xbox Series"), ("tr", "Xbox Series kolu") }) { Lang.Init(c); Check("nom de manette " + c, DeviceScanner.KnownName("045E:0B12") == name); }
     Lang.Init("xx"); Check("langue inconnue : anglais", Lang.Instance.Code == "en");
     static string Holes(string t) => string.Join(",", System.Text.RegularExpressions.Regex.Matches(t, @"\{\d\}").Select(m => m.Value).OrderBy(x => x));
-    foreach (var c in new[] { "es", "de", "pt" })
+    foreach (var c in Lang.All.Select(l => l.Code).Where(c => c is not ("fr" or "en")))
         Check("traductions " + c, Translations.Keys.Count > 280 && Translations.Keys.All(k => Translations.Find(c, k) is { Length: > 0 } t && Holes(t) == Holes(k)));
     Lang.Init("fr"); int parts = HidHideSetup.Script("w").Split('&').Length;
     foreach (var (c, _) in Lang.All) { Lang.Init(c); var sc = HidHideSetup.Script("w"); Check("terminal " + c, sc.Split('&').Length == parts && !sc.Contains('%') && !sc.Contains('<')); }
@@ -406,6 +410,38 @@ Profile Prof() => new() { Name = "Jeu", Exe = @"C:\jeu.exe", Devices = { new Pro
     Check("message inconnu ou trop court", P("054C:0CE6", R(64, (0, 5))) == null && P("054C:0CE6", R(3)) == null && P("1234:5678", R(64)) == null);
     Check("manettes lues", HidPads.Supports(pad with { Model = "054C:0CE6", Virtual = false, Present = true, Kind = DeviceKind.Gamepad }) && !HidPads.Supports(pad with { Model = "054C:0CE6", Virtual = true }) && !HidPads.Supports(pad with { Model = "045E:0B12" }));
 }
+// Test des boutons
+{
+    var t = new ButtonTest(PadDesign.Xbox); PadState P(int b = 0, int lt = 0, int rt = 0, int lx = 0, int ly = 0, int rx = 0, int ry = 0) => new() { Buttons = (ushort)b, LT = (byte)lt, RT = (byte)rt, LX = (short)lx, LY = (short)ly, RX = (short)rx, RY = (short)ry };
+    Check("boutons : tout reste au départ", t.Missing().Count == 18 && t.Names.Count == 16 && !t.Done);
+    t.Add(P(0x1000)); t.Add(P(0x8000 | 1, lt: 120)); Check("boutons : A, Y, haut vus, gâchette à moitié non", !t.Missing().Contains("A") && !t.Missing().Contains("Y") && !t.Missing().Contains("↑") && t.Missing().Contains("LT") && t.Missing().Count == 15);
+    t.Add(P(0xF3FF & ~0x0C00, 255, 255)); Check("boutons : il reste les joysticks", t.Missing().SequenceEqual(new[] { "Joystick gauche", "Joystick droit" }) && t.Text().Contains("Il reste"));
+    foreach (var (x, y) in new[] { (30000, 0), (0, 30000), (-30000, 0) }) t.Add(P(lx: x, ly: y, rx: x, ry: y));
+    Check("boutons : un côté manque", t.Missing().Count == 2); t.Add(P(ly: -30000)); Check("boutons : joystick gauche fini", t.Missing().Single() == "Joystick droit" && !t.Done);
+    var stop = new ButtonTest(PadDesign.DualSense); stop.Add(P(0x1000)); stop.Stop(); stop.Add(P(0x2000)); Check("boutons : arrêté, garde ce qui manque", stop.Done && !stop.Missing().Contains("✕") && stop.Missing().Contains("○") && stop.Text().StartsWith("Pas de réponse"));
+    t.Add(P(ry: -30000)); Check("boutons : tout marche", t.Done && t.Text().StartsWith("Tout marche"));
+    Check("boutons : 16 noms différents partout", Enum.GetValues<PadDesign>().All(d => new ButtonTest(d).Names.Distinct().Count() == 16));
+}
+// Batterie faible
+{
+    Check("batterie : seuils", BatteryWatch.IsLow(15, null) == true && BatteryWatch.IsLow(16, 0) == null && BatteryWatch.IsLow(30, null) == false && BatteryWatch.IsLow(null, 1) == true && BatteryWatch.IsLow(null, 2) == null && BatteryWatch.IsLow(null, 3) == false && BatteryWatch.IsLow(null, null) == null);
+    var b = new BatteryWatch(); var seen = new bool?[] { true, null, true, true, true, null, true, false, true, true }.Select(x => b.Tell("a", x)).ToArray();
+    Check("batterie : une seule fois, puis après une recharge", seen.SequenceEqual(new[] { false, false, false, true, false, false, false, false, false, true }));
+    Check("batterie : chaque manette à part", !b.Tell("b", true) && b.Tell("b", true));
+}
+// Garder seulement celle-ci
+{
+    DeviceGroup G(string k, string model = "045E:0B12", bool here = true, DeviceKind kind = DeviceKind.Gamepad, bool virt = false) => new(k, k, model, kind, here, virt, new[] { @"HID\" + k }, Array.Empty<string>());
+    var a1 = G("a"); var b1 = G("b", "054C:0CE6"); var gone = G("absente", here: false); var board = G("clavier", kind: DeviceKind.KeyboardMouse); var list = new List<DeviceGroup> { a1, b1, gone, board };
+    var e = new Engine(new MemoryDriver(), new ConfigStore(null), () => list); e.Refresh(); e.SetHidden(a1, true); e.SetSticky(a1, true); e.SetActive(false);
+    Check("garder : proposé", e.CanKeepOnly(a1) && e.CanKeepOnly(b1) && !e.CanKeepOnly(gone) && !e.CanKeepOnly(board));
+    Check("garder : une seule visible", e.KeepOnly(a1) && e.State.Active && !a1.IsHiddenIn(e.State.Hidden) && b1.IsHiddenIn(e.State.Hidden) && !gone.IsHiddenIn(e.State.Hidden) && !board.IsHiddenIn(e.State.Hidden));
+    e.Refresh(); Check("garder : elle ne se remasque pas", !a1.IsHiddenIn(e.State.Hidden) && !e.CanKeepOnly(a1) && e.CanKeepOnly(b1));
+    Check("garder : annulé d'un coup", e.Undo() && a1.IsHiddenIn(e.State.Hidden) && !b1.IsHiddenIn(e.State.Hidden) && !e.State.Active);
+    list.Remove(b1); e.Refresh(); Check("garder : inutile avec une seule manette", !e.CanKeepOnly(a1));
+}
+// Version 3.0
+Check("3.0 plus récente que 2.9", Updater.Parse("{\"tag_name\":\"v3.0\",\"assets\":[{\"name\":\"PadCloak-3.0.zip\",\"browser_download_url\":\"" + Updater.Prefix + "v3.0/PadCloak-3.0.zip\"}]}", new Version(2, 9, 0)) != null);
 // Manette en double, guide, historique, signalement
 {
     var real = new DeviceGroup("vraie", "DualSense", "054C:0CE6", DeviceKind.Gamepad, true, false, new[] { @"HID\VRAIE" }, Array.Empty<string>());

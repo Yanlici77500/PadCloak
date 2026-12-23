@@ -8,7 +8,7 @@
 
 Useful when a game sees your controller twice (for example with DS4Windows or reWASD), or when a second controller gets in the way.
 
-**Languages:** English, French, Spanish, German, Portuguese (Brazil).
+**Languages:** English, French, Spanish, German, Italian, Polish, Portuguese (Brazil), Russian, Turkish.
 
 ## What it does
 
@@ -16,6 +16,9 @@ Useful when a game sees your controller twice (for example with DS4Windows or re
 - **Game profiles:** hide a controller only while a game is running. Steam and Epic games are found for you.
 - **Play button:** waits until you replug the controller, then starts the game.
 - **Controller test:** a drawing of your controller follows the sticks and buttons, and stick drift is measured in %, with a history to see if it gets worse.
+- **Button test:** checks that every button, trigger and stick responds, handy before buying a used controller.
+- **Keep only this one:** hides every other controller in one click.
+- **Low battery alert.**
 - **Double controller fix:** PadCloak spots tools such as DS4Windows and offers the right setup in one click.
 - **"Why isn't it working?"** checks everything and tells you what to do.
 - **One-click updates** that keep your settings.
@@ -40,9 +43,9 @@ For Windows 10 or 11, 64-bit.
 - PadCloak uses the [HidHide](https://github.com/nefarius/HidHide) driver by Nefarius Software Solutions, which does the actual hiding. Keep it installed. PadCloak is a separate project, not affiliated with or endorsed by Nefarius.
 - After hiding a controller or allowing an app, unplug the controller and plug it back in.
 - Close HidHide's own window while using PadCloak: the driver accepts one app at a time.
-- The controller test works with Xbox controllers, DualShock 4, DualSense, and the Switch Pro Controller over Bluetooth. Direct PlayStation and Switch reading is new in 2.9 and was written from their documented formats, without the real controllers at hand: please [report](../../issues) anything odd.
+- The controller test works with Xbox controllers, DualShock 4, DualSense, and the Switch Pro Controller over Bluetooth. Direct PlayStation and Switch reading was written from their documented formats, without the real controllers at hand: please [report](../../issues) anything odd.
 - The full version includes .NET 6, which Microsoft no longer updates. To use a supported .NET, take the small version.
-- Spanish, German and Portuguese have not been proofread by native speakers yet. Corrections are welcome in [Issues](../../issues).
+- Apart from French and English, the translations have not been proofread by native speakers yet. Corrections are welcome in [Issues](../../issues).
 - PadCloak is not code-signed, so Windows may show a warning the first time.
 - **Privacy:** no account and no tracking. PadCloak only contacts GitHub, at startup and then once a day, to read the latest version number. You can turn this off in Settings. "Report a problem" opens a pre-filled GitHub page in your browser, without your names or games: nothing is sent until you submit it.
 

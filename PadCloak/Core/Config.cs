@@ -54,6 +54,8 @@ public sealed class Config
     /// <summary>Demander à GitHub, au démarrage, s'il existe une nouvelle version.</summary>
     public bool CheckUpdates { get; set; } = true;
     public bool Hotkey { get; set; } = true;
+    /// <summary>Prévenir quand la batterie d'une manette est faible.</summary>
+    public bool BatteryAlert { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
     public bool TrayHintShown { get; set; }
     /// <summary>Réglages trouvés au tout premier lancement.</summary>

@@ -11,6 +11,14 @@ static class News
 {
     static readonly (string Version, string[] Fr, string[] En)[] All =
     {
+        ("3.0", new[] { "Test des boutons : PadCloak vérifie que chaque bouton, gâchette et joystick répond, et te dit ce qui manque.",
+                "« Garder seulement celle-ci » masque toutes les autres manettes en un clic.",
+                "PadCloak te prévient quand la batterie d'une manette est faible. Ça se coupe dans Réglages.",
+                "Quatre nouvelles langues : italien, polonais, russe et turc." },
+            new[] { "Button test: PadCloak checks that every button, trigger and stick responds, and tells you what is missing.",
+                "“Keep only this one” hides every other controller in one click.",
+                "PadCloak tells you when a controller battery is low. You can turn this off in Settings.",
+                "Four new languages: Italian, Polish, Russian and Turkish." }),
         ("2.9", new[] { "Un guide en trois étapes pour bien démarrer. Il est aussi dans Réglages.",
                 "Le test et la mesure du drift marchent aussi avec les manettes PlayStation, sans autre logiciel, et avec la Switch Pro en Bluetooth.",
                 "Manette en double ? PadCloak repère DS4Windows, reWASD et d'autres, et propose le bon réglage en un clic.",
@@ -52,5 +60,5 @@ static class News
 
     /// <summary>Les langues arrivées plus tard ne montrent que les versions traduites.</summary>
     public static List<NewsRow> Rows() => All.Where(v => Lang.Instance.Code is "fr" or "en" || Translations.Find(Lang.Instance.Code, v.En[0]) != null)
-        .Select(v => new NewsRow("Version " + v.Version, string.Join("\n", v.Fr.Zip(v.En, (fr, en) => "•  " + Lang.T(fr, en))))).ToList();
+        .Select(v => new NewsRow(Lang.T($"Version {v.Version}", $"Version {v.Version}"), string.Join("\n", v.Fr.Zip(v.En, (fr, en) => "•  " + Lang.T(fr, en))))).ToList();
 }

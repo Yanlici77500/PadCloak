@@ -19,9 +19,10 @@ using PadCloak.Core;
 
 namespace PadCloak;
 
-public sealed record DeviceRow(DeviceGroup Group, string Name, string Glyph, string Status, Brush StatusBrush, Brush IconBrush, bool Hidden, bool Sticky, Visibility StickyVisible, bool CanEdit, Visibility ReplugVisible)
+public sealed record DeviceRow(DeviceGroup Group, string Name, string Glyph, string Status, Brush StatusBrush, Brush IconBrush, bool Hidden, bool Sticky, Visibility StickyVisible, bool CanEdit, Visibility ReplugVisible, Visibility KeepVisible)
 {
-    public string ToggleText => Hidden ? Lang.T("Masquée", "Hidden") : "Visible";
+    public string KeepName => Lang.T($"Garder seulement {Name}", $"Keep only {Name}");
+    public string ToggleText => Hidden ? Lang.T("Masquée", "Hidden") : Lang.T("Visible", "Visible");
     public string ReplugText { get; } = ReplugHint();
     public static string ReplugHint() =>
         Lang.T("Pour que ça marche, éteins la manette puis rallume-la, ou débranche-la puis rebranche-la.", "For this to work, turn the controller off and on again, or unplug it and plug it back in.");
@@ -54,7 +55,8 @@ public partial class MainWindow : Window
     readonly string _version;
     readonly HidPadReader _hid = new();
     readonly DeviceGroup?[] _hidPads = new DeviceGroup?[4];
-    DateTime _nextHid, _nextDouble;
+    DateTime _nextHid, _nextDouble, _nextBattery;
+    readonly BatteryWatch _battery = new();
     DoubleHint? _double;
     PadView[] _views = Array.Empty<PadView>();
     bool _quitting, _ticking;
@@ -72,7 +74,6 @@ public partial class MainWindow : Window
         InitializeComponent();
         // Le numéro vient de <Version> dans PadCloak.csproj : un seul endroit à changer.
         _version = typeof(App).Assembly.GetName().Version!.ToString(2);
-        VersionText.Text = "Version " + _version;
         Title = "PadCloak " + _version;
         BuildPads();
         _tray = new Tray(ShowFromTray, () => _ = Do(() => _engine.SetActive(!_engine.State.Active)), Quit);
@@ -98,6 +99,7 @@ public partial class MainWindow : Window
                 var hint = await Task.Run(() => DoublePad.Find(_engine));
                 if (hint == null ? _double != null : !hint.SameAs(_double)) { _double = hint; Render(); }
             }
+            if (_engine.Config.BatteryAlert && DateTime.UtcNow >= _nextBattery) { _nextBattery = DateTime.UtcNow.AddSeconds(60); await CheckBatteries(); }
             if (_engine.Config.CheckUpdates && DateTime.UtcNow >= _nextUpdateCheck) await CheckUpdate(false);
             // HidHide vient d'être installé ou enlevé : l'état du pilote, lui, n'a pas encore changé.
             if (_engine.Status == DriverStatus.Missing && HidHideSetup.IsInstalled() != _hidHideInstalled) Render();
@@ -177,6 +179,25 @@ public partial class MainWindow : Window
         _hid.Sync(_hidPads.OfType<DeviceGroup>().ToList());
     }
 
+    /// <summary>Le pourcentage de Windows s'il existe, sinon le niveau donné par XInput.</summary>
+    async Task CheckBatteries()
+    {
+        bool Known(DeviceGroup d) => d.IsGaming && d.Present && !d.Virtual && d.Battery != null;
+        // Windows ne prévient pas quand le pourcentage change : on relit.
+        if (_engine.Devices.Any(Known)) { await Task.Run(() => _engine.Refresh(true, true)); Render(); }
+        var pads = _engine.Devices.Where(Known).Select(d => (d.Key, Name: _engine.NameOf(d), Low: BatteryWatch.IsLow(d.Battery, null))).ToList();
+        foreach (var i in Enumerable.Range(0, 4))
+            if (XInput.Level(i) is { } level && Identify(i) is var pad && pads.All(p => p.Key != pad.Key)) pads.Add((pad.Key, pad.Name, BatteryWatch.IsLow(null, level)));
+        foreach (var (key, name, low) in pads)
+            if (_battery.Tell(key, low)) TellBattery(name);
+    }
+
+    void TellBattery(string name)
+    {
+        var text = Lang.T($"Batterie faible : {name}. Pense à la recharger.", $"Low battery: {name}. Time to recharge it.");
+        if (IsActive) Notify(text); else _tray.Balloon(text);
+    }
+
     PadInfo Identify(int slot)
     {
         if (slot >= 4)
@@ -244,7 +265,7 @@ public partial class MainWindow : Window
             DoubleText.Text = Lang.T($"{dbl.Tool} crée une copie de ta manette, mais la vraie est encore visible : {names}. Un jeu peut donc en voir deux. PadCloak peut cacher la vraie à tout le monde, sauf à {dbl.Tool}.", $"{dbl.Tool} creates a copy of your controller, but the real one is still visible: {names}. A game may therefore see two. PadCloak can hide the real one from everything except {dbl.Tool}.");
         }
         Set(NewsList, News.Rows());
-        LangText.Text = Lang.Instance.Name;
+        LangText.Text = Lang.Instance.Name; VersionText.Text = Lang.T($"Version {_version}", $"Version {_version}");
         if (_update is { } u && UpdateBtn.IsEnabled) UpdateText.Text = Lang.T($"PadCloak {u.Version.ToString(2)} est disponible.", $"PadCloak {u.Version.ToString(2)} is available.");
         ThemeIcon.Text = Theme.Light ? "\uE708" : "\uE706"; ThemeText.Text = Theme.Light ? Lang.T("Thème sombre", "Dark theme") : Lang.T("Thème clair", "Light theme");
         var desk = Path.GetPathRoot(Shortcuts.Desktop)!.TrimEnd('\\'); var menu = Path.GetPathRoot(Shortcuts.StartMenu)!.TrimEnd('\\');
@@ -292,7 +313,8 @@ public partial class MainWindow : Window
         bool sticky = _engine.Config.StickyModels.Contains(d.Model);
         if (d.Battery is { } battery) text += Lang.T($"  ·  Batterie {battery} %", $"  ·  Battery {battery}%");
         return new(d, _engine.NameOf(d) + (d.Virtual ? Lang.T(" (virtuelle)", " (virtual)") : ""), glyph, text, Res(brush), hidden ? Res("Accent") : Res("Dim"), hidden, sticky,
-            inList && d.IsGaming && !d.Virtual && d.Model.Length > 0 ? Visibility.Visible : Visibility.Collapsed, ok, replug ? Visibility.Visible : Visibility.Collapsed);
+            inList && d.IsGaming && !d.Virtual && d.Model.Length > 0 ? Visibility.Visible : Visibility.Collapsed, ok, replug ? Visibility.Visible : Visibility.Collapsed,
+            ok && _engine.CanKeepOnly(d) ? Visibility.Visible : Visibility.Collapsed);
     }
 
     void OnNav(object sender, RoutedEventArgs e)
@@ -316,6 +338,8 @@ public partial class MainWindow : Window
         if (await Do(() => _engine.SetHidden(row.Group, hide))) { if (row.Group.IsGaming && row.Group.Present && !row.Group.Virtual) TellReplug(); }
         else box.IsChecked = row.Hidden;
     }
+
+    async void OnKeepOnly(object sender, RoutedEventArgs e) { var d = Item<DeviceRow>(sender).Group; if (await Do(() => _engine.KeepOnly(d))) TellReplug(); }
 
     void TellReplug() => Notify(Lang.T("Pour que ça marche, reconnecte la manette comme indiqué en orange. Si le jeu est ouvert, redémarre-le aussi.",
         "For this to work, reconnect the controller as shown in orange. If the game is open, restart it too."));
@@ -594,7 +618,7 @@ public partial class MainWindow : Window
     void LoadSettings()
     {
         UpdateCard.Visibility = Updater.Enabled ? Visibility.Visible : Visibility.Collapsed; SetUpdates.IsChecked = _engine.Config.CheckUpdates;
-        SetTray.IsChecked = _engine.Config.CloseToTray; SetHotkey.IsChecked = _engine.Config.Hotkey;
+        SetTray.IsChecked = _engine.Config.CloseToTray; SetHotkey.IsChecked = _engine.Config.Hotkey; SetBattery.IsChecked = _engine.Config.BatteryAlert;
         using var k = Registry.CurrentUser.OpenSubKey(RunKey);
         SetAutostart.IsChecked = k?.GetValue("PadCloak") is string v && v.Contains(Environment.ProcessPath!, StringComparison.OrdinalIgnoreCase);
         SetAutostart.IsEnabled = !App.Demo;
@@ -654,6 +678,7 @@ public partial class MainWindow : Window
         _engine.Config.CheckUpdates = SetUpdates.IsChecked == true;
         _engine.Config.CloseToTray = SetTray.IsChecked == true;
         _engine.Config.Hotkey = SetHotkey.IsChecked == true;
+        _engine.Config.BatteryAlert = SetBattery.IsChecked == true;
         if (sender == SetHotkey) ApplyHotkey();
         _engine.SaveConfig();
     }
@@ -751,6 +776,14 @@ public partial class MainWindow : Window
             NavSettings.IsChecked = true; await Shot(PageSettings, "x-reglages-" + l);
             NavTest.IsChecked = true; _pads.Stop();
             if (l == "fr") { SyncHid(new PadState?[4]); ShowPads(new PadState?[] { null, null, null, null, new PadState { LX = -30000, RT = 200, Buttons = 0x1000 | 1 }, null, null, null }); await Shot(Root, "x-playstation"); }
+            if (l == "fr")
+                foreach (var c in new[] { "it", "pl", "ru", "tr", "fr" })
+                {
+                    SetLanguage(c); await Task.Delay(700); NavDevices.IsChecked = true; await Shot(Root, "x-manettes-" + c);
+                    NavTest.IsChecked = true; _pads.Stop();
+                    var held = new PadState?[] { null, null, null, null, new PadState { LT = 255, Buttons = 0x1000 | 1 }, null, null, null };
+                    ShowPads(held); _views[4].StartButtons(); ShowPads(held); await Shot(Root, "x-boutons-" + c);
+                }
             PadGrid.Children.Clear();
             _views = Enumerable.Range(0, 4).Select(i => new PadView(i, _engine, _ => new("demo", DeviceScanner.KnownName("045E:0B12")!, PadDesign.Xbox))).ToArray();
             foreach (var v in _views) PadGrid.Children.Add(v);
@@ -800,7 +833,7 @@ public partial class MainWindow : Window
         }
         // Autres langues : les textes sont plus longs, surtout en allemand
         var pages = new[] { (NavDevices, "1"), (NavApps, "2"), (NavProfiles, "3"), (NavTest, "4"), (NavSettings, "5"), (NavNews, "8") };
-        foreach (var l in new[] { "es", "de", "pt" })
+        foreach (var l in Lang.All.Select(x => x.Code).Where(c => c is not ("fr" or "en")))
         {
             SetLanguage(l); await Task.Delay(1200); _double = new("DS4Windows", Array.Empty<string>(), pads); Render();
             foreach (var (nav, n) in pages) { nav.IsChecked = true; await Shot(Root, "g-" + l + "-" + n); }

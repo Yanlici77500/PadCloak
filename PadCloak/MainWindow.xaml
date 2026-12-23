@@ -70,6 +70,7 @@
                 <StackPanel Visibility="{Binding ReplugVisible}" Margin="0,4,0,0">
                   <TextBlock Text="{Binding ReplugText}" Foreground="{DynamicResource Warm}" FontSize="13"/></StackPanel>
                 <CheckBox Content="{l:T 'Masquer aussi ce modèle sur un autre port', 'Also hide this model on another port'}" FontSize="12.5" Margin="0,8,0,0" IsChecked="{Binding Sticky, Mode=OneWay}" Visibility="{Binding StickyVisible}" Click="OnSticky"/>
+                <Button Content="{l:T 'Garder seulement celle-ci', 'Keep only this one'}" ToolTip="{l:T 'Masque toutes les autres manettes branchées', 'Hides every other connected controller'}" HorizontalAlignment="Left" FontSize="12.5" Padding="10,5" Margin="0,8,0,0" Visibility="{Binding KeepVisible}" Click="OnKeepOnly" AutomationProperties.Name="{Binding KeepName}"/>
               </StackPanel>
             </DockPanel></Border>
           </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
@@ -134,6 +135,7 @@
             <CheckBox x:Name="SetAutostart" Content="{l:T 'Démarrer avec Windows, dans la zone de notification', 'Start with Windows, in the notification area'}" Click="OnAutostart" Margin="0,4"/>
             <CheckBox x:Name="SetTray" Content="{l:T 'Continuer en arrière-plan quand je ferme la fenêtre', 'Keep running in the background when I close the window'}" Click="OnSetting" Margin="0,8"/>
             <CheckBox x:Name="SetHotkey" Content="{l:T 'Raccourci Ctrl + Alt + H pour activer ou couper le masquage', 'Ctrl + Alt + H shortcut to turn hiding on or off'}" Click="OnSetting" Margin="0,4"/>
+            <CheckBox x:Name="SetBattery" Content="{l:T 'Me prévenir quand la batterie d\'une manette est faible', 'Tell me when a controller battery is low'}" Click="OnSetting" Margin="0,8,0,4"/>
             <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="26,6,0,0" Text="{l:T 'Les profils et le suivi des modèles ne marchent que si PadCloak est ouvert, même en arrière-plan.', 'Profiles and model tracking only work while PadCloak is running, even in the background.'}"/>
           </StackPanel></Border>
           <Border Style="{StaticResource CardBox}"><StackPanel>
