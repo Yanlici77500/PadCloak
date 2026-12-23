@@ -91,6 +91,22 @@
           <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource AccentDark}"/><Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/></Trigger>
         </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style TargetType="ContextMenu">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
+        <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="4"><StackPanel IsItemsHost="True"/></Border></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="MenuItem">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
+        <Border x:Name="b" Background="Transparent" CornerRadius="4" Padding="10,7,20,7"><StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="k" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="12" Foreground="{DynamicResource Accent}" Width="22" VerticalAlignment="Center" Visibility="Hidden"/><ContentPresenter ContentSource="Header"/></StackPanel></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="k" Property="Visibility" Value="Visible"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ToolTip"><Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="MaxWidth" Value="360"/></Style>
     <Style TargetType="ScrollBar">
       <Style.Triggers><Trigger Property="Orientation" Value="Vertical">
         <Setter Property="Width" Value="12"/><Setter Property="MinWidth" Value="12"/>

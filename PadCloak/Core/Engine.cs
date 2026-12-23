@@ -150,7 +150,21 @@ public sealed class Engine
     }
 
     public DriftRecord? DriftOf(string key) => Config.Drift.TryGetValue(key, out var r) ? r : null;
-    public void SaveDrift(string key, DriftRecord r) { lock (_lock) { Config.Drift[key] = r; _store.Save(); } }
+    /// <summary>De la plus ancienne à la plus récente. Avant la 2.9, seule la dernière était gardée.</summary>
+    public IReadOnlyList<DriftRecord> HistoryOf(string key)
+    {
+        lock (_lock) return Config.DriftHistory.TryGetValue(key, out var h) ? h.ToList() : DriftOf(key) is { } last ? new[] { last } : Array.Empty<DriftRecord>();
+    }
+
+    public void SaveDrift(string key, DriftRecord r)
+    {
+        lock (_lock)
+        {
+            var h = HistoryOf(key).Append(r).ToList();
+            Config.DriftHistory[key] = h.Skip(Math.Max(0, h.Count - 60)).ToList();
+            Config.Drift[key] = r; _store.Save();
+        }
+    }
 
     /// <summary>Entrée des applis autorisées qui correspond au jeu : il verrait la manette malgré son profil.</summary>
     public string? Conflict(Profile p) => State.Inverse || p.Devices.Count == 0 ? null
@@ -172,6 +186,15 @@ public sealed class Engine
         foreach (var f in files) if (AppPaths.ToNt(f) is { } nt) good.Add(nt); else bad.Add(f);
         if (good.Count > 0) Mutate(s => s with { Apps = Union(s.Apps, good) });
         return bad;
+    }
+
+    /// <summary>Masque ces manettes à tous, sauf à ces applis, en un seul changement qui s'annule d'un coup.</summary>
+    /// <param name="bad">Fichiers refusés (introuvables ou sur le réseau).</param>
+    public bool HideFor(IReadOnlyList<DeviceGroup> pads, IEnumerable<string> files, out List<string> bad)
+    {
+        var refused = bad = new List<string>(); var good = new List<string>();
+        foreach (var f in files) if (AppPaths.ToNt(f) is { } nt) good.Add(nt); else refused.Add(f);
+        return Mutate(s => s with { Active = s.Active || pads.Count > 0, Hidden = Union(s.Hidden, pads.SelectMany(d => d.AllNodes)), Apps = s.Inverse ? s.Apps : Union(s.Apps, good) });
     }
 
     public bool RemoveApp(string nt) => Mutate(s => s with { Apps = s.Apps.Where(a => !Same(a, nt)).ToList() });

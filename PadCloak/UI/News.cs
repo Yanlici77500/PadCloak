@@ -11,6 +11,18 @@ static class News
 {
     static readonly (string Version, string[] Fr, string[] En)[] All =
     {
+        ("2.9", new[] { "Un guide en trois étapes pour bien démarrer. Il est aussi dans Réglages.",
+                "Le test et la mesure du drift marchent aussi avec les manettes PlayStation, sans autre logiciel, et avec la Switch Pro en Bluetooth.",
+                "Manette en double ? PadCloak repère DS4Windows, reWASD et d'autres, et propose le bon réglage en un clic.",
+                "L'historique du drift montre si un joystick s'use avec le temps.",
+                "PadCloak parle aussi espagnol, allemand et portugais.",
+                "« Signaler un problème » prépare le message pour GitHub, sans rien de personnel." },
+            new[] { "A three-step guide to get started. It is also in Settings.",
+                "The controller test and drift measurement also work with PlayStation controllers, with no other software, and with the Switch Pro over Bluetooth.",
+                "Controller showing up twice? PadCloak spots DS4Windows, reWASD and others, and offers the right setup in one click.",
+                "Drift history shows whether a stick is wearing out over time.",
+                "PadCloak also speaks Spanish, German and Portuguese.",
+                "“Report a problem” prepares the message for GitHub, with nothing personal in it." }),
         ("2.8", new[] { "Mises à jour en un clic : PadCloak prévient quand une nouvelle version existe, l'installe et garde tes réglages." },
             new[] { "One-click updates: PadCloak tells you when a new version exists, installs it, and keeps your settings." }),
         ("2.7", new[] { "S'il manque HidHide, PadCloak l'explique clairement et l'installe avec un bouton.", "Réglages dit si HidHide est installé, et pourquoi il faut le garder." },
@@ -38,5 +50,7 @@ static class News
         ("1.0", new[] { "Première version, avec les réglages rangés à côté de l'appli." }, new[] { "First version, with settings stored next to the app." }),
     };
 
-    public static List<NewsRow> Rows() => All.Select(v => new NewsRow("Version " + v.Version, string.Join("\n", (Lang.Instance.IsEnglish ? v.En : v.Fr).Select(l => "•  " + l)))).ToList();
+    /// <summary>Les langues arrivées plus tard ne montrent que les versions traduites.</summary>
+    public static List<NewsRow> Rows() => All.Where(v => Lang.Instance.Code is "fr" or "en" || Translations.Find(Lang.Instance.Code, v.En[0]) != null)
+        .Select(v => new NewsRow("Version " + v.Version, string.Join("\n", v.Fr.Zip(v.En, (fr, en) => "•  " + Lang.T(fr, en))))).ToList();
 }

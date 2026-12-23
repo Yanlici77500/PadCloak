@@ -11,10 +11,19 @@ if (args.Contains("--live"))
 {
     foreach (var g in Games.Find()) Console.WriteLine($"JEU {g.Source} {g.Name} -> {g.Exe}");
     foreach (var d in DeviceScanner.Scan())
-        Console.WriteLine($"{d.Kind,-8} {(d.Present ? "branché" : "absent ")} {(d.Virtual ? "VIRT" : "    ")} {d.Model} {d.Name} | {DeviceScanner.Probe(d)} | branché le {DateTime.FromFileTime(d.Arrived)} | racine={d.Root}\n     hid={string.Join(", ", d.HidNodes)}\n     +  ={string.Join(", ", d.ExtraNodes)}");
+        Console.WriteLine($"{d.Kind,-8} {(d.Present ? "branché" : "absent ")} {(d.Virtual ? "VIRT" : "    ")} {d.Model} {d.Name} | {DeviceScanner.Probe(d)} | branché le {DateTime.FromFileTime(d.Arrived)}\n     hid={string.Join(", ", d.HidNodes)}\n     +  ={string.Join(", ", d.ExtraNodes)}");
     try { Console.WriteLine(new HidHideDriver().Transact().After is var s ? $"PILOTE actif={s.Active} inverse={s.Inverse}\n  masqués:\n    {string.Join("\n    ", s.Hidden)}\n  applis:\n    {string.Join("\n    ", s.Apps.Select(AppPaths.ToDos))}" : ""); }
     catch (Exception e) { Console.WriteLine("PILOTE " + e.GetType().Name); }
     Console.WriteLine("SCRIPT " + HidHideSetup.Script(HidHideSetup.Winget() ?? "winget.exe")); Console.WriteLine($"HIDHIDE installé={HidHideSetup.IsInstalled()} winget={HidHideSetup.Winget()}");
+    foreach (var d in DeviceScanner.Scan().Where(d => d.Present && d.Kind is DeviceKind.Gamepad or DeviceKind.Audio))
+    {
+        if (HidPadReader.Open(d, !d.IsGaming) is not var (stream, length)) { Console.WriteLine($"LECTURE {d.Name} : impossible"); continue; }
+        var buf = new byte[length]; using var stop = new System.Threading.CancellationTokenSource(3000);
+        try { int got = await stream.ReadAsync(buf, stop.Token); Console.WriteLine($"LECTURE {d.Name} : {got} octets, message {buf[0]:X2}"); }
+        catch (OperationCanceledException) { Console.WriteLine($"LECTURE {d.Name} : ouverte, messages de {length} octets, rien reçu en 3 s"); }
+        stream.Dispose();
+    }
+    foreach (var (t, files) in DoublePad.Running()) Console.WriteLine($"REMAPPEUR {t} {string.Join(", ", files)}");
     // Réglages en mémoire et aucun changement demandé : le pilote est seulement lu.
     var live = new Engine(new HidHideDriver(), new ConfigStore(null)); live.Refresh();
     foreach (var f in Diagnosis.Run(live, new HashSet<string>())) Console.WriteLine($"DIAG {f.Level} {f.Text}");
@@ -347,8 +356,6 @@ Profile Prof() => new() { Name = "Jeu", Exe = @"C:\jeu.exe", Devices = { new Pro
     var g = Games.ParseEpic("{\"DisplayName\":\"RL\",\"InstallLocation\":\"D:\\\\RL\",\"LaunchExecutable\":\"Bin/RL.exe\",\"AppName\":\"Sugar\"}");
     Check("manifeste Epic", g is { Name: "RL", Exe: @"D:\RL\Bin\RL.exe" } && g.Launch.StartsWith("com.epicgames.launcher://apps/Sugar"));
     Check("manifeste Epic abîmé", Games.ParseEpic("{x") == null && Games.ParseEpic("{}") == null);
-    var was = pad with { Arrived = 5 };
-    Check("retour vérifié", Reconnector.IsBack(was, pad with { Arrived = 6 }) && !Reconnector.IsBack(was, was) && !Reconnector.IsBack(was, null) && !Reconnector.IsBack(was, pad with { Arrived = 6, Present = false }));
 }
 // Langue
 {
@@ -360,6 +367,78 @@ Profile Prof() => new() { Name = "Jeu", Exe = @"C:\jeu.exe", Devices = { new Pro
     var dir = Path.Combine(root, "langue"); var st = new ConfigStore(dir);
     bool fresh = st.Data.Language == null; st.Data.Language = "en"; st.Save();
     Check("langue enregistrée", fresh && new ConfigStore(dir).Data.Language == "en");
+}
+// Toutes les langues
+{
+    Check("texte : valeurs", ((LangText)$"{1} sur {2.5:0}").Key == "{0} sur {1}" && new LangText[] { $"a{1}b" }[0].Fill("{0}{0}") == "11");
+    Lang.Init("es"); int two = 2;
+    Check("espagnol", Lang.T("oui", "yes") == "sí" && Lang.T($"{two} mouvements", $"{two} movements") == "2 movimientos" && DeviceScanner.KnownName("045E:0B12") == "Mando Xbox Series" && DeviceScanner.KnownName("057E:2006") == "Joy-Con izquierdo");
+    Check("pas traduit : anglais", Lang.T("x", $"rien {two}") == "rien 2");
+    Lang.Init("de"); Check("allemand", DeviceScanner.KnownName("045E:0B13") == "Xbox Series Controller (Bluetooth)" && DeviceScanner.KnownName("045E:0719") == "Xbox 360 Wireless Controller");
+    Lang.Init("pt"); Check("portugais", DeviceScanner.KnownName("045E:0719") == "Controle Xbox 360 sem fio");
+    Lang.Init("xx"); Check("langue inconnue : anglais", Lang.Instance.Code == "en");
+    static string Holes(string t) => string.Join(",", System.Text.RegularExpressions.Regex.Matches(t, @"\{\d\}").Select(m => m.Value).OrderBy(x => x));
+    foreach (var c in new[] { "es", "de", "pt" })
+        Check("traductions " + c, Translations.Keys.Count > 280 && Translations.Keys.All(k => Translations.Find(c, k) is { Length: > 0 } t && Holes(t) == Holes(k)));
+    Lang.Init("fr"); int parts = HidHideSetup.Script("w").Split('&').Length;
+    foreach (var (c, _) in Lang.All) { Lang.Init(c); var sc = HidHideSetup.Script("w"); Check("terminal " + c, sc.Split('&').Length == parts && !sc.Contains('%') && !sc.Contains('<')); }
+    Lang.Init("fr");
+}
+// Manettes lues directement
+{
+    byte[] R(int size, params (int At, int Value)[] v) { var b = new byte[size]; foreach (var (at, value) in v) b[at] = (byte)value; return b; }
+    (int, int)[] Rest(int at) => new[] { (at, 128), (at + 1, 128), (at + 2, 128), (at + 3, 128) };
+    PadState? P(string m, byte[] r, int len = 0) => HidPads.Parse(m, r, len == 0 ? r.Length : len, out _);
+    var none = default(PadState);
+    foreach (var (name, model, r) in new[]
+    {
+        ("DualShock 4 USB", "054C:09CC", R(64, Rest(1).Concat(new[] { (0, 1), (5, 8) }).ToArray())), ("DualShock 4 Bluetooth", "054C:05C4", R(547, Rest(3).Concat(new[] { (0, 0x11), (7, 8) }).ToArray())),
+        ("DualSense USB", "054C:0CE6", R(64, Rest(1).Concat(new[] { (0, 1), (8, 8) }).ToArray())), ("DualSense Bluetooth simple", "054C:0CE6", R(78, Rest(1).Concat(new[] { (0, 1), (5, 8) }).ToArray())),
+        ("DualSense Bluetooth complet", "054C:0DF2", R(78, Rest(2).Concat(new[] { (0, 0x31), (9, 8) }).ToArray())), ("Switch Pro Bluetooth", "057E:2009", R(12, (0, 0x3F), (3, 8), (5, 0x80), (7, 0x80), (9, 0x80), (11, 0x80))),
+    }) Check(name + " au repos", P(model, r) is { } s0 && s0.Equals(none));
+    var ds = P("054C:0CE6", R(64, (0, 1), (1, 0), (2, 0), (3, 255), (4, 255), (5, 40), (6, 255), (8, 0x20 | 1), (9, 0x01 | 0x20 | 0x80)))!.Value;
+    Check("DualSense : joysticks et gâchettes", ds.LX == -32768 && ds.LY == 32767 && ds.RX == 32767 && ds.RY == -32767 && ds.LT == 40 && ds.RT == 255);
+    Check("DualSense : croix, haut-droite, L1, Options, R3", ds.Buttons == (0x1000 | 1 | 8 | 0x100 | 0x10 | 0x80));
+    var sw = P("057E:2009", R(12, (0, 0x3F), (1, 1 | 0x80), (2, 2), (3, 4), (4, 0xFF), (5, 0xFF), (6, 0), (7, 0), (9, 0x80), (11, 0x80)))!.Value;
+    Check("Switch Pro : B en bas, +, bas, ZR, joystick", sw.Buttons == (0x1000 | 0x10 | 2) && sw.RT == 255 && sw.LT == 0 && sw.LX == 32767 && sw.LY == 32767);
+    var full = R(64, (0, 0x30), (3, 4), (5, 2), (6, 0), (7, 0x08), (8, 0x80), (9, 0), (10, 0x08), (11, 0x80));
+    Check("Switch Pro USB : approximatif", HidPads.Parse("057E:2009", full, 64, out bool rough) is { LX: 0, LY: 0, RX: 0, RY: 0 } f0 && rough && f0.Buttons == (0x1000 | 1));
+    Check("message inconnu ou trop court", P("054C:0CE6", R(64, (0, 5))) == null && P("054C:0CE6", R(3)) == null && P("1234:5678", R(64)) == null);
+    Check("manettes lues", HidPads.Supports(pad with { Model = "054C:0CE6", Virtual = false, Present = true, Kind = DeviceKind.Gamepad }) && !HidPads.Supports(pad with { Model = "054C:0CE6", Virtual = true }) && !HidPads.Supports(pad with { Model = "045E:0B12" }));
+}
+// Manette en double, guide, historique, signalement
+{
+    var real = new DeviceGroup("vraie", "DualSense", "054C:0CE6", DeviceKind.Gamepad, true, false, new[] { @"HID\VRAIE" }, Array.Empty<string>());
+    var copy = new DeviceGroup("copie", "Xbox 360", "045E:028E", DeviceKind.Gamepad, true, true, new[] { @"HID\COPIE" }, Array.Empty<string>());
+    var xbox = new DeviceGroup("xbox", "Xbox", "045E:0B12", DeviceKind.Gamepad, true, false, new[] { @"HID\XBOX" }, Array.Empty<string>());
+    var list = new List<DeviceGroup> { real, copy, xbox }; var drv = new MemoryDriver();
+    var e = new Engine(drv, new ConfigStore(null), () => list); e.Refresh();
+    var tool = Environment.ProcessPath!; var run = DoublePad.Running(new[] { @"C:\x\DS4Windows.exe", @"C:\x\autre.exe", @"C:\y\reWASDEngine.exe", @"C:\y\reWASDService.exe" });
+    Check("remappeurs reconnus", run.Count == 2 && run[0].Tool == "DS4Windows" && run[1].Files.Count == 2);
+    List<(string, List<string>)> Ds4() => new() { ("DS4Windows", new() { tool }) };
+    var hint = DoublePad.Find(e, Ds4);
+    Check("double : seulement la PlayStation", hint is { Tool: "DS4Windows" } && hint.Pads.Single() == real && hint.SameAs(DoublePad.Find(e, Ds4)));
+    Check("double : pas de remappeur ouvert", DoublePad.Find(e, () => new()) == null);
+    list.Remove(copy); e.Refresh(); Check("double : pas de copie", DoublePad.Find(e, Ds4) == null); list.Add(copy); e.Refresh();
+    Check("double : réglé d'un coup", e.HideFor(hint!.Pads, hint.Apps.Append(@"C:\nexiste\pas.exe"), out var bad) && bad.Count == 1 && e.State.Active && real.IsHiddenIn(e.State.Hidden) && !xbox.IsHiddenIn(e.State.Hidden) && e.State.Apps.Count == 1 && DoublePad.Find(e, Ds4) == null);
+    Check("double : annulé d'un coup", e.Undo() && !real.IsHiddenIn(e.State.Hidden) && e.State.Apps.Count == 0);
+    e.Config.IgnoreDouble = true; Check("double : ne plus proposer", DoublePad.Find(e, Ds4) == null);
+
+    e.Config.Drift["k"] = new DriftRecord { Left = 1 }; Check("historique : reprend l'ancienne mesure", e.HistoryOf("k").Count == 1 && e.HistoryOf("x").Count == 0);
+    for (int i = 2; i < 80; i++) e.SaveDrift("k", new DriftRecord { Left = i });
+    Check("historique : 60 dernières", e.HistoryOf("k").Count == 60 && e.HistoryOf("k")[^1].Left == 79 && e.HistoryOf("k")[0].Left == 20 && e.DriftOf("k")!.Left == 79);
+
+    e.Rename(real, "Manette de Zoé"); e.SaveProfile(new Profile { Name = "JeuSecret", Exe = @"C:\Users\zoe\secret.exe", Enabled = false, Devices = { new ProfileDevice { Key = "vraie", Name = "Zoé", Model = "054C:0CE6" } } });
+    e.AddApps(new[] { tool }); drv.State = drv.State with { Apps = drv.State.Apps.Append(@"\Device\HarddiskVolume999\Users\zoe\prive.exe").ToList() }; e.Refresh();
+    var report = Report.Text(e, new HashSet<string> { "vraie" }, "2.9"); var url = Report.Url(report);
+    Check("signalement : rien de personnel", !new[] { "Zoé", "zoe", "Secret", "secret", "prive", Path.GetFileNameWithoutExtension(tool), Environment.UserName }.Any(x => report.Contains(x, StringComparison.OrdinalIgnoreCase)));
+    Check("signalement : utile", report.Contains("DualSense (054C:0CE6)") && report.Contains("PadCloak 2.9") && report.Contains("Débranche puis rebranche"));
+    Check("signalement : adresse", url.StartsWith("https://github.com/" + Updater.Repo + "/issues/new?body=") && url.Length < 8000 && !url.Contains(' '));
+
+    Updater.Full = true; var cur = new Version(2, 9, 0);
+    string Rel(params string[] names) => "{\"tag_name\":\"v3.0\",\"assets\":[" + string.Join(",", names.Select(n => $"{{\"name\":\"{n}\",\"browser_download_url\":\"{Updater.Prefix}v3.0/{n}\"}}")) + "]}";
+    Check("maj complète : prend le zip complet", Updater.Parse(Rel("PadCloak-3.0.zip", "PadCloak-3.0-full.zip"), cur)?.Url.EndsWith("-full.zip") == true && Updater.Parse(Rel("PadCloak-3.0.zip"), cur) == null);
+    Updater.Full = false; Check("maj légère : prend le zip léger", Updater.Parse(Rel("PadCloak-3.0-full.zip", "PadCloak-3.0.zip"), cur)?.Url.EndsWith("/PadCloak-3.0.zip") == true);
 }
 // Déménagement des réglages
 {

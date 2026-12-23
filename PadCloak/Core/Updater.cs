@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PadCloak.Core;
@@ -14,7 +15,7 @@ namespace PadCloak.Core;
 public sealed record UpdateInfo(Version Version, string Url, string? Sha256);
 
 /// <summary>
-/// Mises à jour depuis la page GitHub du projet : la dernière « Release », avec un fichier PadCloak-x.y.zip.
+/// Mises à jour depuis la page GitHub du projet : la dernière « Release », avec PadCloak-x.y.zip (léger) et PadCloak-x.y-full.zip (avec .NET).
 /// Rien ne s'installe sans un clic. Seul PadCloak.exe est remplacé, le dossier Reglages n'est jamais touché.
 /// </summary>
 public static class Updater
@@ -27,10 +28,17 @@ public static class Updater
     public static string Prefix { get; set; } = $"https://github.com/{Repo}/releases/download/";
     public static bool Enabled { get; set; } = Repo.Length > 0;
 
+    /// <summary>Version complète, avec .NET dedans : elle doit être remplacée par une autre version complète.</summary>
+#if FULL
+    public static bool Full { get; set; } = true;
+#else
+    public static bool Full { get; set; }
+#endif
+
     static readonly HttpClient Http = Create();
     static HttpClient Create()
     {
-        var h = new HttpClient { Timeout = TimeSpan.FromMinutes(2), MaxResponseContentBufferSize = 100 << 20 };
+        var h = new HttpClient { Timeout = TimeSpan.FromMinutes(20), MaxResponseContentBufferSize = 150 << 20 };
         h.DefaultRequestHeaders.UserAgent.ParseAdd("PadCloak"); // GitHub l'exige ; rien d'autre n'est envoyé
         return h;
     }
@@ -47,14 +55,18 @@ public static class Updater
         foreach (var a in assets.EnumerateArray())
         {
             var url = Text(a, "browser_download_url");
-            if (!Regex.IsMatch(Text(a, "name"), @"^PadCloak-[\d.]+\.zip$") || !url.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!Regex.IsMatch(Text(a, "name"), Full ? @"^PadCloak-[\d.]+-full\.zip$" : @"^PadCloak-[\d.]+\.zip$") || !url.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) continue;
             var m = Regex.Match(Text(a, "digest"), "^sha256:([0-9a-fA-F]{64})$");
             return new(Normal(version), url, m.Success ? m.Groups[1].Value : null);
         }
         return null;
     }
 
-    public static async Task<UpdateInfo?> Check(Version current) => Parse(await Http.GetStringAsync(Api), current);
+    public static async Task<UpdateInfo?> Check(Version current)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        return Parse(await Http.GetStringAsync(Api, limit.Token), current);
+    }
 
     /// <summary>Télécharge et contrôle la nouvelle version à côté de l'exe. Renvoie son chemin, prête à être mise en place.</summary>
     public static async Task<string> Download(UpdateInfo info, string exe)

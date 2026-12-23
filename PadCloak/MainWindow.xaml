@@ -13,8 +13,8 @@
         <StackPanel Orientation="Horizontal"><TextBlock x:Name="ThemeIcon" FontFamily="{StaticResource Icons}" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock x:Name="ThemeText"/></StackPanel>
       </Button>
       <Button x:Name="LangBtn" DockPanel.Dock="Bottom" Margin="12,12,12,0" Padding="8" FontSize="12" Click="OnLanguage"
-              ToolTip="{l:T 'Switch to English', 'Passer en français'}" AutomationProperties.Name="{l:T 'Switch to English', 'Passer en français'}">
-        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE774;" FontFamily="{StaticResource Icons}" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="{l:T 'English', 'Français'}"/></StackPanel>
+              ToolTip="{l:T 'Changer de langue', 'Change language'}" AutomationProperties.Name="{l:T 'Changer de langue', 'Change language'}">
+        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE774;" FontFamily="{StaticResource Icons}" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock x:Name="LangText"/></StackPanel>
       </Button>
       <StackPanel>
         <RadioButton x:Name="NavDevices" Style="{StaticResource Nav}" Tag="&#xE7FC;" Content="{l:T 'Manettes', 'Controllers'}" IsChecked="True" Checked="OnNav"/>
@@ -54,6 +54,11 @@
             <CheckBox x:Name="ActiveSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="{l:T 'Masquage', 'Hiding'}" Click="OnActive"/>
             <StackPanel><TextBlock Style="{StaticResource H1}" Text="{l:T 'Manettes', 'Controllers'}"/><TextBlock x:Name="DevicesSub" Style="{StaticResource Sub}"/></StackPanel>
           </DockPanel>
+          <Border x:Name="DoubleCard" Background="{DynamicResource WarmBg}" CornerRadius="8" Padding="16,14" Margin="0,0,0,8" Visibility="Collapsed"><StackPanel>
+            <TextBlock Text="{l:T 'Ta manette est peut-être en double', 'Your controller may show up twice'}" Foreground="{DynamicResource Warm}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+            <TextBlock x:Name="DoubleText" Foreground="{DynamicResource Warm}"/>
+            <WrapPanel Margin="0,12,0,0"><Button Style="{StaticResource Primary}" Content="{l:T 'Régler maintenant', 'Fix it now'}" Click="OnFixDouble" Margin="0,0,8,0"/><Button Content="{l:T 'Ne plus proposer', 'Don\'t suggest again'}" Click="OnIgnoreDouble"/></WrapPanel>
+          </StackPanel></Border>
           <ItemsControl x:Name="DeviceList" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
             <Border Style="{StaticResource CardBox}"><DockPanel>
               <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="26" Foreground="{Binding IconBrush}" Width="44" VerticalAlignment="Center"/>
@@ -63,8 +68,7 @@
                   <Button Content="&#xE70F;" FontFamily="{StaticResource Icons}" FontSize="12" Foreground="{DynamicResource Dim}" Background="Transparent" Padding="6,3" Margin="6,0,0,0" Click="OnRename" ToolTip="{l:T 'Renommer', 'Rename'}" AutomationProperties.Name="{Binding RenameName}"/></StackPanel>
                 <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="13"/>
                 <StackPanel Visibility="{Binding ReplugVisible}" Margin="0,4,0,0">
-                  <TextBlock Text="{Binding ReplugText}" Foreground="{DynamicResource Warm}" FontSize="13"/>
-                  <Button Content="{l:T 'Reconnecter la manette', 'Reconnect the controller'}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnReconnect" Visibility="{Binding ReconnectVisible}" ToolTip="{l:T 'Windows demandera une autorisation', 'Windows will ask for permission'}"/></StackPanel>
+                  <TextBlock Text="{Binding ReplugText}" Foreground="{DynamicResource Warm}" FontSize="13"/></StackPanel>
                 <CheckBox Content="{l:T 'Masquer aussi ce modèle sur un autre port', 'Also hide this model on another port'}" FontSize="12.5" Margin="0,8,0,0" IsChecked="{Binding Sticky, Mode=OneWay}" Visibility="{Binding StickyVisible}" Click="OnSticky"/>
               </StackPanel>
             </DockPanel></Border>
@@ -79,7 +83,7 @@
             <StackPanel Margin="0,0,16,0"><TextBlock x:Name="AppsTitle" Style="{StaticResource H1}"/><TextBlock x:Name="AppsSub" Style="{StaticResource Sub}"/></StackPanel>
           </DockPanel>
           <Border x:Name="AppsReplug" Background="{DynamicResource WarmBg}" CornerRadius="8" Padding="16,12" Margin="0,0,0,8" Visibility="Collapsed">
-            <DockPanel><Button x:Name="AppsReconnect" DockPanel.Dock="Right" Content="{l:T 'Reconnecter', 'Reconnect'}" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnReconnectAll"/><TextBlock x:Name="AppsReplugText" Foreground="{DynamicResource Warm}" VerticalAlignment="Center"/></DockPanel></Border>
+            <DockPanel><TextBlock x:Name="AppsReplugText" Foreground="{DynamicResource Warm}" VerticalAlignment="Center"/></DockPanel></Border>
           <ItemsControl x:Name="AppList" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
             <Border Style="{StaticResource CardBox}"><DockPanel>
               <Button DockPanel.Dock="Right" Content="{l:T 'Retirer', 'Remove'}" Visibility="{Binding RemoveVisible}" Click="OnRemoveApp" VerticalAlignment="Center" AutomationProperties.Name="{Binding RemoveName}"/>
@@ -114,7 +118,7 @@
           <TextBlock Style="{StaticResource H1}" Text="{l:T 'Test des manettes', 'Controller test'}"/>
           <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,18" Text="{l:T 'Bouge les joysticks et appuie sur les boutons : le dessin suit. Si un joystick bouge tout seul, il a du drift.', 'Move the sticks and press the buttons: the drawing follows. If a stick moves by itself, it has drift.'}"/>
           <UniformGrid x:Name="PadGrid" Columns="1"/>
-          <TextBlock x:Name="PadsEmpty" Visibility="Collapsed" Text="{l:T 'Aucune manette reçue. Débranche la tienne, puis rebranche-la. Seules les manettes compatibles Xbox s\'affichent ici.', 'No controller received. Unplug yours, then plug it back in. Only Xbox-compatible controllers show up here.'}"/>
+          <TextBlock x:Name="PadsEmpty" Visibility="Collapsed" Text="{l:T 'Aucune manette reçue. Débranche la tienne, puis rebranche-la. Ça marche avec les manettes Xbox et PlayStation, et avec la Switch Pro en Bluetooth.', 'No controller received. Unplug yours, then plug it back in. This works with Xbox and PlayStation controllers, and with the Switch Pro over Bluetooth.'}"/>
         </StackPanel>
 
         <StackPanel x:Name="PageNews" Visibility="Collapsed">
@@ -149,6 +153,11 @@
             <CheckBox x:Name="SetUpdates" Content="{l:T 'Chercher les nouvelles versions au démarrage', 'Look for new versions at startup'}" Click="OnSetting" Margin="0,4"/>
             <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Margin="26,2,0,10" Text="{l:T 'PadCloak demande juste à GitHub le numéro de la dernière version. Rien ne s\'installe sans ton clic, et tes réglages sont gardés.', 'PadCloak only asks GitHub for the latest version number. Nothing is installed until you click, and your settings are kept.'}"/>
             <Button Content="{l:T 'Vérifier maintenant', 'Check now'}" HorizontalAlignment="Left" Click="OnCheckUpdate"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource CardBox}"><StackPanel>
+            <TextBlock Text="{l:T 'Aide', 'Help'}" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <WrapPanel><Button Content="{l:T 'Revoir le guide', 'Show the guide again'}" Click="OnGuide" Margin="0,0,8,8"/><Button Content="{l:T 'Signaler un problème', 'Report a problem'}" Click="OnReport" Margin="0,0,8,8"/></WrapPanel>
+            <TextBlock Style="{StaticResource Sub}" FontSize="12.5" Text="{l:T 'Le signalement ouvre un message déjà rempli sur GitHub, sans tes noms ni tes jeux. Rien n\'est envoyé tant que tu ne valides pas.', 'Reporting opens a pre-filled message on GitHub, without your names or games. Nothing is sent until you confirm.'}"/>
           </StackPanel></Border>
           <Border Style="{StaticResource CardBox}"><StackPanel>
             <TextBlock Text="HidHide" FontWeight="SemiBold" Margin="0,0,0,6"/>

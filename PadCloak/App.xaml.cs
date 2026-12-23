@@ -14,6 +14,8 @@ public partial class App : Application
     Mutex? _mutex;
     EventWaitHandle? _show;
     public static bool Demo { get; private set; }
+    /// <summary>Démo avec manettes d'exemple, comme un tout premier lancement (essais).</summary>
+    public static bool Sample { get; private set; }
     public static MemoryDriver? DemoDriver { get; private set; }
     /// <summary>Captures de présentation : mode démo, mais sans ses mentions.</summary>
     public static bool Staged { get; private set; }
@@ -59,6 +61,7 @@ public partial class App : Application
         IHideDriver driver = Demo ? DemoDriver = new MemoryDriver() : new HidHideDriver();
         Func<List<DeviceGroup>>? scan = null;
 #if DEBUG
+        if (Demo && e.Args.Contains("--sample")) { Sample = true; scan = () => PadCloak.MainWindow.SampleDevices().Append(new DeviceGroup("copie", "Xbox 360", "045E:028E", DeviceKind.Gamepad, true, true, new[] { @"HID\EXEMPLE\COPIE" }, Array.Empty<string>())).ToList(); }
         int readme = Array.IndexOf(e.Args, "--readme");
         if (Demo && readme >= 0)
         {

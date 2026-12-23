@@ -17,6 +17,8 @@ class DialogBase : Window
     protected readonly DockPanel Panel = new() { Margin = new Thickness(20) };
     protected readonly Button Ok = new() { IsDefault = true }, Dismiss = new() { IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
 
+    protected readonly StackPanel Foot;
+
     protected DialogBase(Window owner, string title, string ok)
     {
         Title = title; if (owner.IsVisible) Owner = owner; else WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -26,14 +28,46 @@ class DialogBase : Window
         SourceInitialized += (_, _) => Theme.TitleBar(this);
         Ok.Content = ok; Ok.Style = (Style)Application.Current.Resources["Primary"];
         Dismiss.Content = Lang.T("Annuler", "Cancel");
-        var foot = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0), Children = { Dismiss, Ok } };
-        DockPanel.SetDock(foot, Dock.Bottom); Panel.Children.Add(foot);
+        Foot = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0), Children = { Dismiss, Ok } };
+        DockPanel.SetDock(Foot, Dock.Bottom); Panel.Children.Add(Foot);
         Content = new Border { Background = Res("Bg"), Child = Panel };
     }
 
     protected static Brush Res(string k) => (Brush)Application.Current.Resources[k];
     protected void AddTop(UIElement e) { DockPanel.SetDock(e, Dock.Top); Panel.Children.Add(e); }
     protected static TextBlock Label(string t) => new() { Text = t, Margin = new Thickness(0, 12, 0, 6) };
+
+    /// <summary>« Parcourir » et « Déjà ouvert » : le même duo sert au jeu et aux applis autorisées.</summary>
+    protected DockPanel Pickers(UIElement fill, Action<string> chosen)
+    {
+        var browse = new Button { Content = Lang.T("Parcourir…", "Browse…"), Margin = new Thickness(8, 0, 0, 0) };
+        browse.Click += (_, _) => { var d = new OpenFileDialog { Filter = Lang.T("Jeux et applis", "Games and apps") + "|*.exe" }; if (d.ShowDialog(this) == true) chosen(d.FileName); };
+        var pick = new Button { Content = Lang.T("Déjà ouvert…", "Already open…"), Margin = new Thickness(8, 0, 0, 0) };
+        pick.Click += (_, _) => { var d = PickDialog.Apps(this); if (d.ShowDialog() == true) chosen((string)d.Selected!); };
+        var row = new DockPanel();
+        foreach (var b in new[] { browse, pick }) { DockPanel.SetDock(b, Dock.Right); row.Children.Add(b); }
+        row.Children.Add(fill);
+        return row;
+    }
+
+    /// <summary>Liste d'applis à remplir ; Files suit ce qui est affiché.</summary>
+    protected (StackPanel View, List<string> Files) AppList(IEnumerable<string> start)
+    {
+        var files = start.ToList(); var rows = new StackPanel();
+        void Fill()
+        {
+            rows.Children.Clear();
+            foreach (var a in files)
+            {
+                var remove = new Button { Content = Lang.T("Retirer", "Remove"), Padding = new Thickness(10, 3, 10, 3) }; DockPanel.SetDock(remove, Dock.Right);
+                AutomationProperties.SetName(remove, Lang.T($"Retirer {Path.GetFileName(a)}", $"Remove {Path.GetFileName(a)}"));
+                remove.Click += (_, _) => { files.Remove(a); Fill(); };
+                rows.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { remove, new TextBlock { Text = Path.GetFileName(a), ToolTip = a, VerticalAlignment = VerticalAlignment.Center } } });
+            }
+        }
+        Fill();
+        return (new StackPanel { Children = { rows, Pickers(new Grid(), f => { if (!files.Contains(f, StringComparer.OrdinalIgnoreCase)) files.Add(f); Fill(); }) } }, files);
+    }
 }
 
 /// <summary>Liste avec recherche ; le contenu se charge en arrière-plan.</summary>
@@ -70,6 +104,9 @@ sealed class PickDialog : DialogBase
     public static PickDialog Apps(Window owner) => new(owner, Lang.T("Applis ouvertes", "Running apps"), Lang.T("Aucune appli trouvée.", "No apps found."), () => AppPaths.RunningApps()
         .Select(a => new Row(Path.GetFileNameWithoutExtension(a.Path) + (a.Title.Length > 0 ? "  ·  " + a.Title : ""), a.Path, a.Path)).ToList());
 
+    public static PickDialog Pads(Window owner, Engine engine, IEnumerable<DeviceGroup> pads) => new(owner, Lang.T("Quelle manette est en double ?", "Which controller shows up twice?"), "",
+        () => pads.Select(d => new Row(engine.NameOf(d), d.Model, d)).ToList());
+
     public static PickDialog Library(Window owner) => new(owner, Lang.T("Mes jeux Steam et Epic", "My Steam and Epic games"),
         Lang.T("Aucun jeu trouvé. Utilise « Nouveau profil » et choisis le fichier du jeu.", "No games found. Use “New profile” and choose the game's file."),
         () => Games.Find().Select(g => new Row(g.Name + "  ·  " + g.Source, g.Exe, g)).ToList());
@@ -78,9 +115,11 @@ sealed class PickDialog : DialogBase
 /// <summary>« Pourquoi ça marche pas ? » : une phrase en grand, puis le détail des contrôles.</summary>
 sealed class WhyDialog : DialogBase
 {
-    public WhyDialog(Window owner, Func<Task<List<Finding>>> check) : base(owner, Lang.T("Pourquoi ça marche pas ?", "Why isn't it working?"), Lang.T("Vérifier encore", "Check again"))
+    public WhyDialog(Window owner, Func<Task<List<Finding>>> check, Action report) : base(owner, Lang.T("Pourquoi ça marche pas ?", "Why isn't it working?"), Lang.T("Vérifier encore", "Check again"))
     {
         Dismiss.Content = Lang.T("Fermer", "Close");
+        var tell = new Button { Content = Lang.T("Signaler un problème", "Report a problem"), Margin = new Thickness(0, 0, 8, 0) };
+        tell.Click += (_, _) => report(); Foot.Children.Insert(0, tell);
         var verdict = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 16) }; AutomationProperties.SetLiveSetting(verdict, AutomationLiveSetting.Polite);
         var list = new StackPanel();
         static string Key(FindingLevel l) => l == FindingLevel.Ok ? "Accent" : l == FindingLevel.Problem ? "Warm" : "Dim";
@@ -139,19 +178,6 @@ sealed class ProfileDialog : DialogBase
         var exe = new TextBox { Text = Result.Exe }; AutomationProperties.SetName(exe, Lang.T("Fichier du jeu", "Game file"));
         void SetExe(string f) { exe.Text = f; if (name.Text.Trim().Length == 0) name.Text = Path.GetFileNameWithoutExtension(f); }
 
-        // Le même duo de boutons sert au jeu et aux applis autorisées.
-        DockPanel Pickers(UIElement fill, Action<string> chosen)
-        {
-            var browse = new Button { Content = Lang.T("Parcourir…", "Browse…"), Margin = new Thickness(8, 0, 0, 0) };
-            browse.Click += (_, _) => { var d = new OpenFileDialog { Filter = Lang.T("Jeux et applis", "Games and apps") + "|*.exe" }; if (d.ShowDialog(this) == true) chosen(d.FileName); };
-            var pick = new Button { Content = Lang.T("Déjà ouvert…", "Already open…"), Margin = new Thickness(8, 0, 0, 0) };
-            pick.Click += (_, _) => { var d = PickDialog.Apps(this); if (d.ShowDialog() == true) chosen((string)d.Selected!); };
-            var row = new DockPanel();
-            foreach (var b in new[] { browse, pick }) { DockPanel.SetDock(b, Dock.Right); row.Children.Add(b); }
-            row.Children.Add(fill);
-            return row;
-        }
-
         // Manettes connues + celles déjà dans le profil mais absentes aujourd'hui.
         var boxes = new List<(CheckBox Box, ProfileDevice Device)>();
         var stack = new StackPanel();
@@ -168,22 +194,9 @@ sealed class ProfileDialog : DialogBase
         foreach (var d in Result.Devices.Where(x => !engine.Devices.Any(g => g.Key == x.Key))) Add(d, engine.NameOf(d) + Lang.T(" (inconnue de Windows)", " (unknown to Windows)"), true);
         if (boxes.Count == 0) stack.Children.Add(new TextBlock { Text = Lang.T("Aucune manette connue. Branche-en une puis recommence.", "No known controllers. Plug one in and try again."), Foreground = Res("Dim") });
 
-        var apps = Result.Apps.ToList(); var appList = new StackPanel();
-        void FillApps()
-        {
-            appList.Children.Clear();
-            foreach (var a in apps)
-            {
-                var remove = new Button { Content = Lang.T("Retirer", "Remove"), Padding = new Thickness(10, 3, 10, 3) }; DockPanel.SetDock(remove, Dock.Right);
-                AutomationProperties.SetName(remove, Lang.T("Retirer ", "Remove ") + Path.GetFileName(a));
-                remove.Click += (_, _) => { apps.Remove(a); FillApps(); };
-                appList.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { remove, new TextBlock { Text = Path.GetFileName(a), ToolTip = a, VerticalAlignment = VerticalAlignment.Center } } });
-            }
-        }
         stack.Children.Add(Label(Lang.T("Applis autorisées pendant ce jeu, par exemple un remappeur", "Apps allowed during this game, such as a remapper")));
-        stack.Children.Add(appList);
-        stack.Children.Add(Pickers(new Grid(), f => { if (!apps.Contains(f, StringComparer.OrdinalIgnoreCase)) apps.Add(f); FillApps(); }));
-        FillApps();
+        var (appView, apps) = AppList(Result.Apps);
+        stack.Children.Add(appView);
 
         var error = new TextBlock { Foreground = Res("Warm"), Margin = new Thickness(0, 10, 0, 0) };
         Ok.Click += (_, _) =>

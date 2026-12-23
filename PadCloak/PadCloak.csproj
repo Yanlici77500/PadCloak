@@ -13,9 +13,16 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>PadCloak.ico</ApplicationIcon>
     <AssemblyName>PadCloak</AssemblyName>
-    <Version>2.8.0</Version>
+    <Version>2.9.0</Version>
     <DebugType>embedded</DebugType>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <!-- dotnet publish -p:Full=true : un seul fichier avec .NET dedans, pour les PC qui ne l'ont pas. -->
+  <PropertyGroup Condition="'$(Full)' == 'true'">
+    <SelfContained>true</SelfContained>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DefineConstants>$(DefineConstants);FULL</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="PadCloak.ico" />

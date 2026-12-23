@@ -16,9 +16,6 @@ public sealed record DeviceGroup(string Key, string Name, string Model, DeviceKi
 {
     /// <summary>Date du dernier branchement selon Windows ; change à chaque rebranchement.</summary>
     public long Arrived { get; init; }
-    /// <summary>Nœud qui porte la partie HID de la manette : c'est lui qu'on redémarre pour la reconnecter.</summary>
-    public string Root { get; init; } = "";
-    public bool CanReconnect => Reconnector.Ready && IsGaming && Present && !Virtual && Root.Length > 0;
     /// <summary>Batterie en %, quand Windows la connaît (Bluetooth surtout).</summary>
     public int? Battery { get; init; }
     public bool IsGaming => Kind == DeviceKind.Gamepad;
@@ -100,7 +97,7 @@ public static class DeviceScanner
         var model = ModelOf(top) ?? ids.Select(ModelOf).FirstOrDefault(m => m != null) ?? "";
         return new(key, NameOf(top, ids[0], model), model, kind, present, isVirtual, ids,
             extra.Except(ids, StringComparer.OrdinalIgnoreCase).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
-            { Arrived = ids.Max(id => Prop(id, ref LastArrival) is { Length: 8 } b ? BitConverter.ToInt64(b) : 0), Root = Text(ids.FirstOrDefault(id => Classify(Strings(id, ref HwIds)) == DeviceKind.Gamepad) ?? ids[0], ref ParentKey), Battery = present ? BatteryOf(ids[0], top) : null };
+            { Arrived = ids.Max(id => Prop(id, ref LastArrival) is { Length: 8 } b ? BitConverter.ToInt64(b) : 0), Battery = present ? BatteryOf(ids[0], top) : null };
     }
 
     static int? BatteryOf(string id, string top)
@@ -144,12 +141,20 @@ public static class DeviceScanner
     public static string? KnownName(string model)
     {
         if (!Known.TryGetValue(model, out var n)) return null;
-        if (!Lang.Instance.IsEnglish) return n;
-        n = n.Replace(" sans fil", " Wireless").Replace("Joy-Con gauche", "Joy-Con (left)").Replace("Joy-Con droit", "Joy-Con (right)");
-        if (!n.StartsWith("Manette ")) return n;
-        n = n["Manette ".Length..];
-        int bt = n.IndexOf(" (Bluetooth)");
-        return bt < 0 ? n + " controller" : n[..bt] + " controller (Bluetooth)";
+        // Même ordre partout : « Manette », « sans fil », « gauche », « droit ».
+        var w = Lang.Instance.Code switch
+        {
+            "fr" => null,
+            "es" => new[] { "Mando ", " inalámbrico", "izquierdo", "derecho" },
+            "pt" => new[] { "Controle ", " sem fio", "esquerdo", "direito" },
+            var c => new[] { "", " Wireless", c == "de" ? "(links)" : "(left)", c == "de" ? "(rechts)" : "(right)" },
+        };
+        if (w == null) return n;
+        bool pad = n.StartsWith("Manette ");
+        n = n.Replace("Manette ", w[0]).Replace(" sans fil", w[1]).Replace("gauche", w[2]).Replace("droit", w[3]);
+        if (!pad || w[0].Length > 0) return n;
+        var word = Lang.Instance.Code == "de" ? " Controller" : " controller"; int bt = n.IndexOf(" (Bluetooth)");
+        return bt < 0 ? n + word : n.Insert(bt, word);
     }
 
     static string NameOf(string top, string child, string model)
@@ -160,6 +165,9 @@ public static class DeviceScanner
         return names.FirstOrDefault(n => !Regex.IsMatch(n, "^(controller|game ?pad|usb.*(device|composite)|p.riph.rique|hid|appareil hid|contr.leur syst.me)", RegexOptions.IgnoreCase))
             ?? names.FirstOrDefault() ?? Lang.T("Appareil inconnu", "Unknown device");
     }
+
+    /// <summary>Adresses à ouvrir pour lire l'appareil directement.</summary>
+    public static List<string> HidLinks(DeviceGroup d) => d.HidNodes.SelectMany(id => Interfaces(id, ref HidInterface)).ToList();
 
     /// <summary>Essaie réellement d'ouvrir l'appareil, comme le ferait un jeu.</summary>
     public static Visibility3 Probe(DeviceGroup d)

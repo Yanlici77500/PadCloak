@@ -34,7 +34,7 @@ public sealed class Config
     public List<Profile> Profiles { get; set; } = new();
     /// <summary>Modèles (VID:PID) à remasquer tout seuls, quel que soit le port.</summary>
     public List<string> StickyModels { get; set; } = new();
-    /// <summary>« fr » ou « en » ; null : langue de Windows.</summary>
+    /// <summary>Code de Lang.All ; null : langue de Windows.</summary>
     public string? Language { get; set; }
     public bool Light { get; set; }
     /// <summary>Dernière version lancée, pour signaler les nouveautés une seule fois.</summary>
@@ -43,6 +43,12 @@ public sealed class Config
     public Dictionary<string, string> Names { get; set; } = new();
     /// <summary>Dernière mesure du drift de chaque manette.</summary>
     public Dictionary<string, DriftRecord> Drift { get; set; } = new();
+    /// <summary>Toutes les mesures de chaque manette, de la plus ancienne à la plus récente.</summary>
+    public Dictionary<string, List<DriftRecord>> DriftHistory { get; set; } = new();
+    /// <summary>Le guide de départ a été montré.</summary>
+    public bool GuideSeen { get; set; }
+    /// <summary>Ne plus proposer de régler une manette en double.</summary>
+    public bool IgnoreDouble { get; set; }
     /// <summary>Chemin sous lequel PadCloak s'est autorisé lui-même.</summary>
     public string? SelfApp { get; set; }
     /// <summary>Demander à GitHub, au démarrage, s'il existe une nouvelle version.</summary>

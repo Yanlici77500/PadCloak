@@ -7,7 +7,9 @@ INSTALLER
 1. Clic droit sur le zip > Extraire tout. Ne lance pas PadCloak depuis le zip.
    Mets le dossier où tu veux, mais pas dans Program Files.
 2. Lance PadCloak.exe.
-   Si Windows dit qu'il manque .NET, installe « .NET Desktop Runtime 8 » (x64) :
+   Un guide en trois étapes t'aide à démarrer.
+   Si Windows dit qu'il manque .NET, prends plutôt le zip « full » sur la page
+   du projet, ou installe « .NET Desktop Runtime 8 » (x64) :
    https://dotnet.microsoft.com/download/dotnet/8.0
 3. Si PadCloak dit « Il manque HidHide », clique sur « Installer HidHide »,
    suis les étapes, puis redémarre le PC. Garde HidHide installé : c'est lui
@@ -19,7 +21,8 @@ UTILISER
 - Applis autorisées : ajoute les jeux ou applis qui ont le droit de la voir.
 - Profils de jeu : cache la manette seulement pendant un jeu.
 - Test des manettes : vérifie les boutons, les joysticks et le drift.
-- Un souci ? Clique sur « Pourquoi ça marche pas ? ».
+- Un souci ? Clique sur « Pourquoi ça marche pas ? », puis si besoin sur
+  « Signaler un problème ».
 
 BON À SAVOIR
 - PadCloak n'est pas signé : Windows peut afficher un avertissement au premier
@@ -43,8 +46,9 @@ Hides your controllers from games, except the ones you choose.
 
 1. Right-click the zip > Extract All. Don't run PadCloak from inside the zip,
    and don't put the folder in Program Files.
-2. Run PadCloak.exe. If Windows says .NET is missing, install ".NET Desktop
-   Runtime 8" (x64): https://dotnet.microsoft.com/download/dotnet/8.0
+2. Run PadCloak.exe and follow the guide. If Windows says .NET is missing, get
+   the "full" zip from the project page, or install ".NET Desktop Runtime 8"
+   (x64): https://dotnet.microsoft.com/download/dotnet/8.0
 3. If PadCloak says "HidHide is missing", click "Install HidHide", follow the
    steps, and restart the PC. Keep HidHide installed: it does the hiding.
 4. After hiding a controller, unplug it and plug it back in.
@@ -52,6 +56,7 @@ Hides your controllers from games, except the ones you choose.
 5. When a new version is out, PadCloak tells you: click "Update". Your settings
    are kept.
 
-To switch language, use the button at the bottom left. PadCloak is not signed,
+To switch language (English, French, Spanish, German, Portuguese), use the
+button at the bottom left. PadCloak is not signed,
 so Windows may show a warning the first time: only open it if you trust the
 person who gave it to you.
